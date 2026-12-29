@@ -83,6 +83,7 @@ function drawKeys() {
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
     return el('div', { className: 'key' },
       el('div', { className: 'head' }, el('label', { htmlFor: 'key-' + id }, p.name), el('a', { href: p.keyUrl, target: '_blank', rel: 'noopener noreferrer', className: 'mini' }, 'Get a key')),
+      p.hint && el('p', { className: 'mini' }, p.hint),
       el('div', { className: 'line' }, input, save, has && el('button', { type: 'button', click: () => disconnect(id) }, 'Remove')),
       note && el('p', { className: 'note' + (note.bad ? ' bad' : note.good ? ' good' : ''), role: 'status' }, note.text));
   }));
@@ -143,7 +144,7 @@ function drawColumns() {
     const think = el('select', { id: 'level-' + i, onchange: e => { change({ level: e.target.value }); $('level-' + i).focus(); } },
       ...['', ...lv].map(l => el('option', { value: l, selected: l === c.level }, LEVEL[l] || l)));
     think.disabled = !lv.length;
-    const canSeed = c.id && PROVIDERS[c.id].seeds;
+    const canSeed = c.id && takesSeed(c.id, info(c));
     const seed = el('input', { id: 'seed-' + i, type: 'number', min: 0, max: 2147483647, step: 1, inputMode: 'numeric', value: canSeed ? c.seed : '', placeholder: canSeed ? 'Random' : 'Not offered', oninput: e => { const v = e.target.value; c.seed = /^\d{1,10}$/.test(v) ? String(Math.min(+v, 2147483647)) : ''; keepCols(); } });
     seed.disabled = !canSeed;
     const wrapL = (text, cls, x) => el('label', { className: cls }, text, x);
@@ -196,7 +197,7 @@ async function sendAll() {
   if (!page || S.cur) return;
   if (!cols.every(ready)) return show('settings');
   hideToast();
-  const cur = S.cur = { page, cols: cols.map(c => ({ id: c.id, model: c.model, label: pretty(c.id, c.model), level: c.level, seed: PROVIDERS[c.id].seeds ? c.seed : '', text: '', err: '' })) };
+  const cur = S.cur = { page, cols: cols.map(c => ({ id: c.id, model: c.model, label: pretty(c.id, c.model), level: c.level, seed: takesSeed(c.id, info(c)) ? c.seed : '', text: '', err: '' })) };
   draw();
   requestAnimationFrame(() => $('now').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
   ctl = new AbortController();

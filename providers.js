@@ -1,5 +1,5 @@
 /*
- * The four companies this page can call, straight from the browser.
+ * The five companies this page can call, straight from the browser.
  *
  * Checked against each company's docs on 28 December 2026. New models show up by
  * themselves: once a key is saved, the real list is loaded from that company.
@@ -134,7 +134,44 @@ const PROVIDERS = {
       return {};
     },
   },
+
+  // One key for many open models. OpenRouter passes the page to a host that runs the chosen model.
+  openrouter: {
+    name: 'OpenRouter',
+    hint: 'Open models such as Gemma, DeepSeek and Qwen, some of them free. Your page goes through OpenRouter to a company that runs the model.',
+    keyUrl: 'https://openrouter.ai/settings/keys',
+    seeds: true,
+    models: ['google/gemma-4-31b-it:free', 'deepseek/deepseek-v4.1-flash', 'qwen/qwen4-35b-a3b', 'mistralai/mistral-5-flash'],
+    levels: (id, info) => info?.levels || [],
+    // The model list is public, so it can't tell a good key from a bad one. This can.
+    check: key => ({ url: 'https://openrouter.ai/api/v1/key', headers: { Authorization: 'Bearer ' + key } }),
+    list: key => ({ url: 'https://openrouter.ai/api/v1/models', headers: { Authorization: 'Bearer ' + key } }),
+    // Open models only: every free one first, then the past year's, newest first.
+    readList: j => {
+      const free = m => m.id.endsWith(':free'), yearAgo = Date.now() / 1000 - 365 * 86400;
+      return (j.data || [])
+        .filter(m => m.is_open_weight && !m.id.startsWith('~') && (free(m) || (!m.id.includes(':') && m.created > yearAgo)) && String(m.architecture?.output_modalities) === 'text')
+        .sort((a, b) => free(b) - free(a) || b.created - a.created)
+        .map(m => ({
+          id: m.id,
+          label: m.name.replace(/^[^:]+: /, ''),
+          levels: ['none', 'minimal', ...LMH, 'xhigh', 'max'].filter(l => m.reasoning?.supported_efforts?.includes(l)),
+          seed: !!m.supported_parameters?.includes('seed'),
+        }));
+    },
+    request: a => {
+      const r = chatCompletions('https://openrouter.ai/api/v1/chat/completions')({ ...a, level: '' });
+      if (a.level) r.body.reasoning = { effort: a.level };
+      // Without this, a host that can't use the seed would quietly ignore it.
+      if (a.seed !== '') r.body.provider = { require_parameters: true };
+      return r;
+    },
+    read: readChatCompletions,
+  },
 };
+
+/** Whether a model takes a fixed seed. OpenRouter says so model by model. */
+const takesSeed = (id, info) => PROVIDERS[id].seeds && info?.seed !== false;
 
 function claudeHeaders(key) {
   return {
@@ -174,7 +211,8 @@ async function explain(provider, res, key) {
     const raw = await res.text();
     try {
       const j = JSON.parse(raw), e = Array.isArray(j) ? j[0]?.error : j.error;
-      msg = (typeof e === 'string' ? e : e?.message) || j.message || '';
+      // OpenRouter puts what the model's host said in metadata.raw.
+      msg = (typeof e === 'string' ? e : typeof e?.metadata?.raw === 'string' ? e.metadata.raw : e?.message) || j.message || '';
     } catch { msg = raw; }
   } catch { /* no body to read */ }
   msg = msg.replaceAll(key, '…').replace(/\s+/g, ' ').trim().slice(0, 280);
@@ -192,10 +230,12 @@ const unreachable = provider => new Error('Couldn’t reach ' + provider.name + 
 
 /** Ask a company which models this key can use. Also the way a key is checked. */
 async function listModels(id, key) {
-  const p = PROVIDERS[id], { url, headers } = p.list(key);
+  const p = PROVIDERS[id];
   let res;
-  try { res = await fetch(url, { headers }); } catch { throw unreachable(p); }
-  if (!res.ok) throw await explain(p, res, key);
+  for (const { url, headers } of [p.check?.(key), p.list(key)].filter(Boolean)) {
+    try { res = await fetch(url, { headers }); } catch { throw unreachable(p); }
+    if (!res.ok) throw await explain(p, res, key);
+  }
   return p.readList(await res.json());
 }
 
@@ -204,7 +244,7 @@ async function listModels(id, key) {
  * The page is the whole message: nothing is added before or after it.
  */
 async function ask({ id, model, level, seed, info, key, page, signal, onText }) {
-  const p = PROVIDERS[id], { url, headers, body } = p.request({ model, level, seed: p.seeds ? seed : '', info, key, page });
+  const p = PROVIDERS[id], { url, headers, body } = p.request({ model, level, seed: takesSeed(id, info) ? seed : '', info, key, page });
   let res;
   try {
     res = await fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });

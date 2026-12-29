@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- The browser will refuse to send anything from this page to any address but these four. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://api.openai.com https://generativelanguage.googleapis.com https://api.x.ai https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<!-- The browser will refuse to send anything from this page to any address but these five. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://api.openai.com https://generativelanguage.googleapis.com https://api.x.ai https://api.anthropic.com https://openrouter.ai; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin">
 <title>One page, many minds</title>
 <meta name="description" content="Send one page to up to six AI models at once and see where their answers split.">
@@ -51,7 +51,7 @@
     <h1>Settings</h1>
     <section>
       <h2>Your keys</h2>
-      <p class="lede">Add a key from any of these four. One is enough to start. Calls are billed to your own account, so use a key with a low spending limit.</p>
+      <p class="lede">Add a key from any of these five. One is enough to start. Calls are billed to your own account, so use a key with a low spending limit.</p>
       <div id="keys"></div>
       <label class="check"><input type="checkbox" id="remember"> Remember keys on this device</label>
       <p class="mini" id="rememberNote"></p>
@@ -61,7 +61,7 @@
       <div class="row"><div id="count" role="group" aria-label="How many columns"></div></div>
       <div class="row" id="presets"></div>
       <div id="cols"></div>
-      <p class="mini">“Auto” leaves the thinking level to the company. A fixed seed asks for the same roll of the dice each time. Companies treat it as best effort, not a promise, and Claude doesn’t offer one.</p>
+      <p class="mini">“Auto” leaves the thinking level to the company. A fixed seed asks for the same roll of the dice each time. Companies treat it as best effort, not a promise, and Claude and some open models don’t offer one.</p>
     </section>
   </div>
 </main>
