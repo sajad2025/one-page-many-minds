@@ -6,6 +6,7 @@ Send one prompt to up to six AI models at once and compare their answers side by
 
 - **Compare models:** OpenAI, Google Gemini, Grok, Claude, and open models through OpenRouter.
 - **Measure consistency:** run the same model in several columns to see how much its answers vary.
+- **Ask about files:** attach `.tex`, `.txt` and `.md` files, and every model gets them with your prompt.
 - **Control each column:** choose the model, the thinking level and, where supported, a fixed seed.
 
 ## Getting started
@@ -18,7 +19,7 @@ Each send makes one API call per column, billed to your own account. Chat subscr
 
 ## Privacy
 
-- There is no server and no tracking. Your keys and text go directly from your browser to the providers you choose. OpenRouter passes your text on to the company running the model.
+- There is no server and no tracking. Your keys, text and attached files go directly from your browser to the providers you choose. OpenRouter passes your text and files on to the company running the model.
 - Keys are forgotten when you close the tab, unless you choose to remember them on your device, where they are stored unencrypted. Use a separate key with a low spending limit.
 
 ## Run it locally

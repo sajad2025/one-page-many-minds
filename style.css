@@ -52,7 +52,14 @@ select,input:not([type=checkbox]){border:1px solid var(--line);border-radius:12p
 #ask:focus-within{border-color:var(--mute)}
 #ask .head{display:flex;justify-content:space-between;align-items:center;min-height:36px}
 #ask label{font-weight:600;padding:0 6px}
-#copy{min-height:36px}
+#attach,#copy{min-height:36px}
+#ask.drop{border-color:var(--c1);outline:2px dashed var(--c1);outline-offset:3px}
+#files{display:flex;flex-wrap:wrap;gap:8px;padding:0 6px 10px}
+#files>span{display:flex;align-items:center;gap:6px;max-width:100%;padding-left:12px;background:var(--soft);border-radius:10px;font-size:14px}
+#files b{font-weight:600;overflow-wrap:anywhere}
+#files i{font-style:normal;color:var(--mute);flex:none}
+#files button{min-height:36px;min-width:36px;padding:0;font-size:18px;flex:none}
+#fileNote{padding:0 6px 10px}
 #ask textarea{display:block;width:100%;font:18px/1.5 var(--serif);color:var(--ink);background:none;border:0;outline:0;resize:none;padding:4px 6px 10px;max-height:50vh}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
 #who{flex:1 1 260px;display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 6px;font-size:14px;color:var(--mute)}

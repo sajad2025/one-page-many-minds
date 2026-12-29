@@ -27,8 +27,11 @@
     <h1>Compare AI answers side by side</h1>
     <p class="lede">Send the same page to several AI models at once.</p>
     <form id="ask">
-      <div class="head"><label for="pageT">The page</label><button type="button" id="copy" class="lite" hidden>Copy text</button></div>
+      <div class="head"><label for="pageT">The page</label><div><button type="button" id="attach" class="lite">Attach files</button><button type="button" id="copy" class="lite" hidden>Copy text</button></div></div>
       <textarea id="pageT" rows="3" placeholder="Write anything. Every model gets exactly this."></textarea>
+      <input type="file" id="pick" accept=".tex,.txt,.md" multiple hidden>
+      <div id="files" hidden></div>
+      <p id="fileNote" class="mini" role="status" hidden></p>
       <div class="bar"><div id="who"></div><button id="send" class="go">Send</button></div>
     </form>
     <div id="tries"></div>
@@ -40,7 +43,7 @@
   </section>
   <section id="past" hidden></section>
   <footer class="mini">
-    <p>Your page goes straight from this browser to the companies you picked, with nothing added. Answers are kept in this browser only.</p>
+    <p>Your page and any attached files go straight from this browser to the companies you picked. Answers are kept in this browser only.</p>
   </footer>
 </main>
 
