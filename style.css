@@ -78,24 +78,15 @@ select,input:not([type=checkbox]){border:1px solid var(--line);border-radius:12p
 .col .a::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--mute) 45%,transparent);border-radius:4px}
 .col .a.wait{color:var(--mute)}
 .col .a.bad{font:15px/1.45 var(--sans);color:var(--mute)}
-.col .same{background:color-mix(in srgb,var(--c) 17%,transparent);border-radius:3px}
-.col .only{text-decoration:underline;text-decoration-color:var(--c);text-decoration-thickness:2px;text-underline-offset:3px}
 .col .lite{margin:8px 0 0 -8px;text-align:left}
-#say{margin:16px 0 0;max-width:70ch}
-#say .big{font:500 21px/1.35 var(--serif)}
-#tally{margin-top:26px;max-width:760px}
-#tally ol{list-style:none;margin:12px 0 0;padding:0}
-#tally li{display:grid;grid-template-columns:minmax(0,7rem) minmax(0,1fr) 3ch;gap:10px;align-items:center;padding:5px 0;font:17px/1.4 var(--serif);overflow-wrap:anywhere}
-#tally .bars{display:flex;gap:2px}
-#tally i{display:block;height:16px;border-radius:4px;background:var(--c)}
+#say{margin-top:16px}
 #past{margin-top:30px}#past h2{margin-bottom:8px}
 #past details{border-top:1px solid var(--line);padding:4px 0}
 #past summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}
 #past summary::before{content:"+";flex:none;width:1em;color:var(--mute)}#past [open]>summary::before{content:"–"}
 #past summary span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #past .full{white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0 12px}
-#past .verdict{margin-top:10px}
-footer{margin-top:30px}footer p+p{margin-top:6px}
+footer{margin-top:30px}
 
 /* Settings */
 #viewSettings section{margin-top:26px}

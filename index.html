@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://api.openai.com https://generativelanguage.googleapis.com https://api.x.ai https://api.anthropic.com https://openrouter.ai; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin">
 <title>One page, many minds</title>
-<meta name="description" content="Send one page to up to six AI models at once and see where their answers split.">
+<meta name="description" content="Send one page to up to six AI models at once and compare their answers side by side.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-width='3.500' stroke-linecap='round'%3E%3Cpath d='M16 4C16 18 6 12 6 28' stroke='%23b04d2b'/%3E%3Cpath d='M16 4V28' stroke='%232a5ea6'/%3E%3Cpath d='M16 4C16 18 26 12 26 28' stroke='%237b3f8c'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -24,8 +24,8 @@
 
 <main id="viewPage" class="wrap">
   <div class="mid">
-    <h1 id="title">One page, three minds</h1>
-    <p class="lede" id="lede"></p>
+    <h1>Compare AI answers side by side</h1>
+    <p class="lede">Send the same page to several AI models at once.</p>
     <form id="ask">
       <div class="head"><label for="pageT">The page</label><button type="button" id="copy" class="lite" hidden>Copy text</button></div>
       <textarea id="pageT" rows="3" placeholder="Write anything. Every model gets exactly this."></textarea>
@@ -38,11 +38,9 @@
     <div id="live" class="scroll"></div>
     <div id="say"></div>
   </section>
-  <section id="tally" hidden></section>
   <section id="past" hidden></section>
   <footer class="mini">
     <p>Your page goes straight from this browser to the companies you picked, with nothing added. Answers are kept in this browser only.</p>
-    <p>Models can part ways while thinking, before their first visible word.</p>
   </footer>
 </main>
 

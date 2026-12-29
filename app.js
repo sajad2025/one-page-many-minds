@@ -1,4 +1,4 @@
-/* The page itself: settings, sending, and comparing the answers. */
+/* The page itself: settings, sending, and showing the answers. */
 'use strict';
 {
 const $ = id => document.getElementById(id);
@@ -25,9 +25,7 @@ const el = (tag, p, ...kids) => {
   return e;
 };
 const cap = s => s[0].toUpperCase() + s.slice(1);
-const every = n => n === 2 ? 'Both' : 'All ' + WORD[n];
 const plain = t => String(t || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4} /gm, '').trim();
-const norm = t => t.trim().replace(/[.!]+$/, '').toLowerCase();
 const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
 
 /* ---- State ---- */
@@ -41,7 +39,6 @@ const S = {
   notes: {},
   runs: LS.get('runs') || [],
   cur: null,
-  marks: !!LS.get('marks'),
   more: false,
 };
 S.keys = (S.remember ? LS : SS).get('keys') || {};
@@ -156,40 +153,6 @@ function drawColumns() {
 }
 function drawSettings() { drawKeys(); drawColumns(); }
 
-/* ---- Comparing answers, word by word ---- */
-const seg = window.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null;
-const split = t => seg ? [...seg.segment(t)].map(s => [s.segment, s.isWordLike]) : t.split(/([\p{L}\p{N}]+)/u).map((s, i) => [s, i % 2 === 1]);
-
-function compare(answers) {
-  const parts = answers.map(split), words = parts.map(p => p.filter(x => x[1]).map(x => x[0]));
-  const sets = words.map(w => new Set(w.map(x => x.toLowerCase())));
-  let n = 0;
-  while (words.every(w => n < w.length && w[n] === words[0][n])) n++;
-  const all = new Set(sets.flatMap(s => [...s])), shared = [...all].filter(w => sets.every(s => s.has(w))).length;
-  return { parts, sets, n, count: answers.length, equal: answers.every(a => a === answers[0]), kinds: new Set(answers.map(norm)).size, pct: all.size ? Math.round(100 * shared / all.size) : 0 };
-}
-
-function paint(node, cmp, i) {
-  let w = 0, buf = null, kind = '';
-  const out = [];
-  const add = (k, s) => { if (!buf || k !== kind) { buf = k ? el('span', { className: k }) : document.createTextNode(''); kind = k; out.push(buf); } buf.textContent += s; };
-  for (const [s, isWord] of cmp.parts[i]) {
-    if (isWord) w++;
-    const lead = isWord ? w <= cmp.n : w < cmp.n;
-    const only = S.marks && isWord && !lead && cmp.sets.every((x, j) => j === i || !x.has(s.toLowerCase()));
-    add(lead ? 'same' : only ? 'only' : '', s);
-  }
-  node.replaceChildren(...out);
-}
-
-function verdict(c) {
-  if (!c) return '';
-  if (c.sets.every(s => s.size < 4)) return c.kinds === 1 ? every(c.count) + ' agree.' : c.kinds === c.count ? cap(WORD[c.kinds]) + ' different answers.' : c.kinds + ' different answers from ' + c.count + ' columns.';
-  if (c.equal) return every(c.count) + ' gave exactly the same answer.';
-  const lead = c.n === 0 ? 'They split at the very first word.' : 'The first ' + (c.n === 1 ? 'word is' : c.n + ' words are') + ' the same, then they split.';
-  return lead + ' ' + c.pct + '% of the words used turn up in ' + (c.count === 2 ? 'both' : 'all ' + WORD[c.count]) + '.';
-}
-
 /* ---- Sending ---- */
 let ctl = null, live = [];
 async function sendAll() {
@@ -237,7 +200,6 @@ const arrows = () => svg('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' },
 const views = new WeakMap();
 
 function columns(cols, streaming) {
-  const good = cols.filter(c => c.text), cmp = !streaming && good.length > 1 ? compare(good.map(c => c.text)) : null;
   const wrap = el('div', { className: 'cols' });
   wrap.style.setProperty('--n', cols.length);
   const view = views.get(cols) || { on: -1, nodes: [] }, tops = view.nodes.map(a => a.scrollTop);
@@ -255,7 +217,6 @@ function columns(cols, streaming) {
   };
   const nodes = cols.map((c, i) => {
     const a = el('div', { className: 'a' + (c.err ? ' bad' : c.text ? '' : ' wait'), tabIndex: 0, role: 'region', 'aria-label': c.label + ', column ' + (i + 1) }, c.err || c.text || 'Thinking…');
-    if (cmp && c.text) paint(a, cmp, good.indexOf(c));
     wrap.append(el('article', { className: 'col k' + (i + 1) },
       cols.length < 2 ? el('div', { className: 'h' }, c.label)
         : el('button', { type: 'button', className: 'h', click: () => { view.on = view.on === i ? -1 : i; size(); aim(); } }, el('span', {}, c.label), arrows()),
@@ -266,7 +227,7 @@ function columns(cols, streaming) {
   size();
   view.nodes = nodes;
   const mount = place => { place.replaceChildren(wrap); nodes.forEach((a, i) => { a.scrollTop = tops[i] || 0; }); };
-  return { wrap, cmp, nodes, mount };
+  return { wrap, nodes, mount };
 }
 
 /** Point each coloured line at the middle of its column, wherever that is now. */
@@ -279,41 +240,12 @@ function aim() {
   });
 }
 
-const sig = c => c.id + '|' + c.model + '|' + c.level;
-function drawTally(run) {
-  const T = $('tally');
-  T.hidden = true;
-  if (!run || S.cur) return;
-  const sigs = run.cols.map(sig);
-  const all = S.runs.filter(r => r.page === run.page).flatMap(r => r.cols).filter(c => c.text && sigs.includes(sig(c)));
-  if (all.length < 2 || all.some(c => c.text.length > 60)) return;
-  const m = new Map();
-  for (const c of all) {
-    const k = norm(c.text), v = m.get(k) || { text: c.text.replace(/[.!]+$/, ''), total: 0, by: {} }, i = sigs.indexOf(sig(c));
-    v.total++;
-    v.by[i] = (v.by[i] || 0) + 1;
-    m.set(k, v);
-  }
-  const rows = [...m.values()].sort((a, b) => b.total - a.total), top = rows[0].total;
-  T.replaceChildren(el('h2', {}, rows.length === 1 ? 'All ' + all.length + ' answers agree' : all.length + ' answers, ' + rows.length + ' different'),
-    el('p', { className: 'mini' }, 'Every answer so far to this same page from these models. Colours match the columns. Send it again to add more.'),
-    el('ol', {}, ...rows.slice(0, 15).map(r => el('li', {}, el('span', {}, r.text),
-      el('span', { className: 'bars' }, ...Object.entries(r.by).map(([i, n]) => { const b = el('i', { className: 'k' + (+i + 1) }); b.style.width = 100 * n / top + '%'; return b; })),
-      el('span', {}, String(r.total))))));
-  T.hidden = false;
-}
-
 function setPage(v) { $('pageT').value = v; LS.set('page', v); grow($('pageT')); buttons(); }
 function usePage(v) { setPage(v); $('pageT').focus(); scrollTo(0, 0); }
 function buttons() { $('copy').hidden = !$('pageT').value; $('reset').hidden = !(S.runs.length || S.cur || $('pageT').value.trim()); }
 
 function draw() {
   const c = S.cur, run = c ? null : S.runs.at(-1), cols = S.cols.slice(0, S.n), ok = cols.every(ready);
-  $('title').textContent = 'One page, ' + WORD[S.n] + (S.n === 1 ? ' mind' : ' minds');
-  $('lede').textContent = !ok ? 'Send the same page to several AI models at once and see where their answers split.'
-    : S.n === 1 ? 'Just one model for now. Add columns in Settings to compare.'
-    : new Set(cols.map(sig)).size === 1 ? cap(WORD[S.n]) + ' copies of the same model read the same page. Only chance is different.'
-    : cap(WORD[S.n]) + ' columns, side by side, all answering the same page.';
   $('who').replaceChildren(...(ok ? cols.map((x, i) => el('span', { className: 'k' + (i + 1) }, pretty(x.id, x.model) + (x.level ? ', ' + LEVEL[x.level].toLowerCase() : ''))) : ['Add a key in Settings to start.']));
   $('send').textContent = c ? 'Asking…' : ok ? (S.n === 1 ? 'Send' : S.n === 2 ? 'Send to both' : 'Send to all ' + WORD[S.n]) : 'Open Settings';
   $('send').disabled = !!c;
@@ -330,15 +262,10 @@ function draw() {
     mount($('live'));
     $('say').replaceChildren(el('button', { type: 'button', click: stop }, 'Stop'));
   } else if (run) {
-    const { cmp, mount } = columns(run.cols);
-    mount($('live'));
-    $('say').replaceChildren(...[
-      cmp && el('p', { className: 'big' }, verdict(cmp)),
-      cmp && el('label', { className: 'check' }, el('input', { type: 'checkbox', id: 'marks', checked: S.marks, onchange: e => { S.marks = e.target.checked; LS.set('marks', S.marks); draw(); $('marks').focus(); } }), 'Underline words only one column used'),
-    ].filter(Boolean));
+    columns(run.cols).mount($('live'));
+    $('say').replaceChildren();
   }
   aim();
-  drawTally(run);
 
   const old = S.runs.slice(0, c ? undefined : -1).reverse(), list = S.more ? old : old.slice(0, 12), P = $('past');
   P.hidden = !old.length;
@@ -346,8 +273,8 @@ function draw() {
     const d = el('details', {}, el('summary', {}, el('span', {}, r.page)));
     d.addEventListener('toggle', () => {
       if (!d.open || d.children.length > 1) return;
-      const { wrap, cmp } = columns(r.cols);
-      d.append(el('p', { className: 'full' }, r.page), el('div', { className: 'scroll' }, wrap), el('p', { className: 'verdict' }, verdict(cmp)), el('button', { type: 'button', className: 'lite', click: () => usePage(r.page) }, 'Use this page again'));
+      const { wrap } = columns(r.cols);
+      d.append(el('p', { className: 'full' }, r.page), el('div', { className: 'scroll' }, wrap), el('button', { type: 'button', className: 'lite', click: () => usePage(r.page) }, 'Use this page again'));
     });
     return d;
   }), list.length < old.length ? el('button', { type: 'button', className: 'lite', click() { S.more = true; draw(); } }, 'Show all') : '');
