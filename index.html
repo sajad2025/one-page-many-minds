@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The browser will refuse to send anything from this page to any address but these four. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://api.openai.com https://generativelanguage.googleapis.com https://api.x.ai https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin">
+<title>One page, many minds</title>
+<meta name="description" content="Send one page to two to five AI models at once and see where their answers split.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-width='3.500' stroke-linecap='round'%3E%3Cpath d='M16 4C16 18 6 12 6 28' stroke='%23b04d2b'/%3E%3Cpath d='M16 4V28' stroke='%232a5ea6'/%3E%3Cpath d='M16 4C16 18 26 12 26 28' stroke='%237b3f8c'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <b>One page, many minds</b>
+  <nav aria-label="Views">
+    <button type="button" id="tabPage" aria-pressed="true">Page</button>
+    <button type="button" id="tabSettings" aria-pressed="false">Settings</button>
+  </nav>
+  <button type="button" id="reset" class="lite" hidden>Reset</button>
+</header>
+<div id="toast" role="status" hidden><span>Started fresh.</span><button type="button" id="undo" class="lite">Undo</button></div>
+
+<main id="viewPage" class="wrap">
+  <div class="mid">
+    <h1 id="title">One page, three minds</h1>
+    <p class="lede" id="lede"></p>
+    <form id="ask">
+      <label for="pageT">The page</label>
+      <textarea id="pageT" rows="3" placeholder="Write anything. Every model gets exactly this."></textarea>
+      <div class="bar"><div id="who"></div><button id="send" class="go">Send</button></div>
+    </form>
+    <div id="tries"></div>
+  </div>
+  <section id="now" aria-live="polite" hidden>
+    <svg id="fork" viewBox="0 0 600 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div id="live" class="scroll"></div>
+    <div id="say"></div>
+  </section>
+  <section id="tally" hidden></section>
+  <section id="past" hidden></section>
+  <footer class="mini">
+    <p>Your page goes straight from this browser to the companies you picked, with nothing added. Answers are kept in this browser only.</p>
+    <p>Models can part ways while thinking, before their first visible word.</p>
+  </footer>
+</main>
+
+<main id="viewSettings" class="wrap" hidden>
+  <div class="mid">
+    <h1>Settings</h1>
+    <section>
+      <h2>Your keys</h2>
+      <p class="lede">Add a key from any of these four. One is enough to start. Calls are billed to your own account, so use a key with a low spending limit.</p>
+      <div id="keys"></div>
+      <label class="check"><input type="checkbox" id="remember"> Remember keys on this device</label>
+      <p class="mini" id="rememberNote"></p>
+    </section>
+    <section>
+      <h2>Columns</h2>
+      <div class="row"><div id="count" role="group" aria-label="How many columns"></div></div>
+      <div class="row" id="presets"></div>
+      <div id="cols"></div>
+      <p class="mini">“Auto” leaves the thinking level to the company. A fixed seed asks for the same roll of the dice each time. Companies treat it as best effort, not a promise, and Claude doesn’t offer one.</p>
+    </section>
+  </div>
+</main>
+
+<script src="providers.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

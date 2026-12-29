@@ -1,0 +1,238 @@
+/*
+ * The four companies this page can call, straight from the browser.
+ *
+ * Checked against each company's docs on 28 December 2026. New models show up by
+ * themselves: once a key is saved, the real list is loaded from that company.
+ * When something changes, `models` (shown until that list loads) and `levels`
+ * (which thinking levels a model takes) are the two places to edit.
+ */
+'use strict';
+
+const LMH = ['low', 'medium', 'high'];
+
+const PROVIDERS = {
+  openai: {
+    name: 'OpenAI',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    seeds: true,
+    models: ['gpt-6.3-astra', 'gpt-6.1-terra', 'gpt-6-luna'],
+    // These are the levels Chat Completions takes. "max" is Responses-only.
+    levels: id =>
+      /chat|^gpt-[34]/.test(id) ? [] :
+      /^gpt-6/.test(id) ? [...LMH, 'xhigh'] :
+      /^gpt-5\.[2-9]/.test(id) ? ['none', ...LMH, 'xhigh'] :
+      /^gpt-5\.1/.test(id) ? ['none', ...LMH] :
+      /^gpt-5/.test(id) ? ['minimal', ...LMH] : LMH,
+    list: key => ({ url: 'https://api.openai.com/v1/models', headers: { Authorization: 'Bearer ' + key } }),
+    readList: j => (j.data || [])
+      .filter(m => /^(gpt-|o\d)/.test(m.id) && !/audio|realtime|image|tts|transcribe|search|codex|computer|instruct|live|-pro|deep-research/.test(m.id))
+      .sort((a, b) => (b.created || 0) - (a.created || 0))
+      .map(m => ({ id: m.id })),
+    // Chat Completions rather than Responses: it takes a seed, and its browser access has been the steadier of the two.
+    request: chatCompletions('https://api.openai.com/v1/chat/completions'),
+    read: readChatCompletions,
+  },
+
+  gemini: {
+    name: 'Google Gemini',
+    keyUrl: 'https://aistudio.google.com/apikey',
+    seeds: true,
+    models: ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+    levels: id =>
+      /gemini-4-(neon|hydrogen)/.test(id) ? [...LMH, 'xhigh'] :
+      /gemini-(4|3\.8|3\.1-pro)/.test(id) ? LMH :
+      /gemini-3-pro/.test(id) ? ['low', 'high'] :
+      /gemini-3/.test(id) ? ['minimal', ...LMH] :
+      /gemini-2\.5/.test(id) ? LMH :
+      /gemini-[5-9]/.test(id) ? LMH : [],
+    list: key => ({ url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', headers: { 'x-goog-api-key': key } }),
+    readList: j => (j.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /models\/gem/.test(m.name) && !/image|tts|audio|live|embedding|robotics|computer|research/.test(m.name))
+      .map(m => ({ id: m.name.replace('models/', ''), label: m.displayName }))
+      .sort((a, b) => b.id.localeCompare(a.id, 'en', { numeric: true })),
+    request: ({ model, level, seed, page, key }) => {
+      const cfg = {};
+      if (level) {
+        // Gemini 2.5 takes a token budget where later models take a named level.
+        cfg.thinkingConfig = /gemini-2\.5/.test(model)
+          ? { thinkingBudget: { low: 1024, medium: 8192, high: 24576 }[level] }
+          : { thinkingLevel: level };
+      }
+      if (seed !== '') cfg.seed = Number(seed);
+      const body = { contents: [{ role: 'user', parts: [{ text: page }] }] };
+      if (Object.keys(cfg).length) body.generationConfig = cfg;
+      return {
+        url: 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse',
+        headers: { 'x-goog-api-key': key },
+        body,
+      };
+    },
+    read: e => {
+      if (e.error) return { error: e.error.message };
+      if (e.promptFeedback?.blockReason) return { error: 'It declined this page (' + e.promptFeedback.blockReason.toLowerCase() + ').' };
+      const c = e.candidates?.[0];
+      return {
+        text: (c?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''),
+        cut: c?.finishReason === 'MAX_TOKENS',
+        stopped: /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(c?.finishReason || ''),
+      };
+    },
+  },
+
+  grok: {
+    name: 'Grok',
+    keyUrl: 'https://console.x.ai',
+    seeds: true,
+    models: ['grok-4.7', 'grok-4.6', 'grok-4.5', 'grok-4.3'],
+    levels: id =>
+      /^grok-4\.[67]/.test(id) ? [...LMH, 'xhigh'] :
+      /^grok-4\.3/.test(id) ? ['none', 'low', 'medium'] :
+      /^grok-(4\.[589]|[5-9])/.test(id) ? LMH : [],
+    list: key => ({ url: 'https://api.x.ai/v1/models', headers: { Authorization: 'Bearer ' + key } }),
+    readList: j => (j.data || [])
+      .filter(m => /^grok/.test(m.id) && !/image|imagine|video|voice|multi-agent|embed/.test(m.id))
+      .sort((a, b) => (b.created || 0) - (a.created || 0))
+      .map(m => ({ id: m.id })),
+    request: chatCompletions('https://api.x.ai/v1/chat/completions'),
+    read: readChatCompletions,
+  },
+
+  claude: {
+    name: 'Claude',
+    keyUrl: 'https://platform.claude.com/settings/keys',
+    seeds: false,
+    models: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'],
+    levels: (id, info) =>
+      info?.levels ||
+      (/opus-4-6|sonnet-4-6/.test(id) ? [...LMH, 'max'] :
+      /fable|mythos|(opus|sonnet|haiku)-[5-9]|opus-4-[78]/.test(id) ? [...LMH, 'xhigh', 'max'] : []),
+    list: key => ({ url: 'https://api.anthropic.com/v1/models?limit=100', headers: claudeHeaders(key) }),
+    readList: j => (j.data || []).map(m => ({
+      id: m.id,
+      label: m.display_name,
+      max: m.max_tokens,
+      levels: m.capabilities?.effort
+        ? [...LMH, 'xhigh', 'max'].filter(l => m.capabilities.effort[l]?.supported && m.capabilities.thinking?.types?.adaptive?.supported !== false)
+        : undefined,
+    })),
+    request: ({ model, level, page, key, info }) => ({
+      url: 'https://api.anthropic.com/v1/messages',
+      headers: claudeHeaders(key),
+      body: {
+        model,
+        // Claude requires a ceiling. Thinking counts toward it, so it is set high; only tokens used are billed.
+        max_tokens: Math.min(info?.max || 64000, /xhigh|max/.test(level) ? 64000 : 32000),
+        stream: true,
+        ...(level && { thinking: { type: 'adaptive' }, output_config: { effort: level } }),
+        messages: [{ role: 'user', content: page }],
+      },
+    }),
+    read: e => {
+      if (e.type === 'error') return { error: e.error?.message };
+      if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') return { text: e.delta.text };
+      if (e.type === 'message_delta') return { cut: e.delta?.stop_reason === 'max_tokens', stopped: e.delta?.stop_reason === 'refusal' };
+      return {};
+    },
+  },
+};
+
+function claudeHeaders(key) {
+  return {
+    'x-api-key': key,
+    'anthropic-version': '2023-06-01',
+    // Anthropic asks for this header so that browser calls are a deliberate choice.
+    'anthropic-dangerous-direct-browser-access': 'true',
+  };
+}
+
+function chatCompletions(url) {
+  return ({ model, level, seed, page, key }) => ({
+    url,
+    headers: { Authorization: 'Bearer ' + key },
+    body: {
+      model,
+      stream: true,
+      ...(level && { reasoning_effort: level }),
+      ...(seed !== '' && { seed: Number(seed) }),
+      messages: [{ role: 'user', content: page }],
+    },
+  });
+}
+
+function readChatCompletions(e) {
+  if (e.error) return { error: e.error.message || String(e.error) };
+  const c = e.choices?.[0];
+  return { text: c?.delta?.content || c?.delta?.refusal || '', cut: c?.finish_reason === 'length', stopped: c?.finish_reason === 'content_filter' };
+}
+
+/* ---- Calling ---- */
+
+/** Turn whatever went wrong into one plain sentence. Never includes the key. */
+async function explain(provider, res, key) {
+  let msg = '';
+  try {
+    const raw = await res.text();
+    try {
+      const j = JSON.parse(raw), e = Array.isArray(j) ? j[0]?.error : j.error;
+      msg = (typeof e === 'string' ? e : e?.message) || j.message || '';
+    } catch { msg = raw; }
+  } catch { /* no body to read */ }
+  msg = msg.replaceAll(key, '…').replace(/\s+/g, ' ').trim().slice(0, 280);
+  const badKey = res.status === 401 || /api[ _-]?key.*(invalid|incorrect|not valid)|(invalid|incorrect).*api[ _-]?key/i.test(msg);
+  const text =
+    badKey ? provider.name + ' didn’t accept this key. Check it in Settings.' :
+    res.status === 429 ? provider.name + ' says you’ve hit a limit or run out of credit.' :
+    res.status >= 500 ? provider.name + ' is having trouble right now. Try again in a minute.' :
+    provider.name + ' said: ' + (msg || 'error ' + res.status);
+  return Object.assign(new Error(text), { badKey });
+}
+
+const unreachable = provider => new Error('Couldn’t reach ' + provider.name + '. Check your connection, or whether an ad blocker is stopping it.');
+
+/** Ask a company which models this key can use. Also the way a key is checked. */
+async function listModels(id, key) {
+  const p = PROVIDERS[id], { url, headers } = p.list(key);
+  let res;
+  try { res = await fetch(url, { headers }); } catch { throw unreachable(p); }
+  if (!res.ok) throw await explain(p, res, key);
+  return p.readList(await res.json());
+}
+
+/**
+ * Send the page to one model and stream the answer.
+ * The page is the whole message: nothing is added before or after it.
+ */
+async function ask({ id, model, level, seed, info, key, page, signal, onText }) {
+  const p = PROVIDERS[id], { url, headers, body } = p.request({ model, level, seed: p.seeds ? seed : '', info, key, page });
+  let res;
+  try {
+    res = await fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw unreachable(p);
+  }
+  if (!res.ok) throw await explain(p, res, key);
+
+  let text = '', cut = false, stopped = false, buf = '';
+  const take = block => {
+    const data = block.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('\n');
+    if (!data || data === '[DONE]') return;
+    const r = p.read(JSON.parse(data));
+    if (r.error) throw new Error(p.name + ' said: ' + r.error.replaceAll(key, '…'));
+    if (r.text) { text += r.text; onText(text); }
+    cut ||= !!r.cut;
+    stopped ||= !!r.stopped;
+  };
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  for (;;) {
+    let step;
+    try { step = await reader.read(); } catch (e) { if (signal?.aborted) throw e; throw new Error('The connection to ' + p.name + ' dropped partway.'); }
+    buf += step.done ? dec.decode() : dec.decode(step.value, { stream: true });
+    const blocks = buf.split(/\r?\n\r?\n/);
+    buf = step.done ? '' : blocks.pop();
+    blocks.forEach(take);
+    if (step.done) break;
+  }
+  if (!text.trim()) throw new Error(stopped ? p.name + ' declined this page.' : cut ? p.name + ' used all its room on thinking. Try a lower level.' : p.name + ' sent back an empty answer.');
+  return { text, cut };
+}
