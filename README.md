@@ -14,7 +14,7 @@ It is a plain web page with no server, no build step, no tracking and no outside
 2. Choose **Add file > Upload files** and drag in everything from this folder, including the `fonts` folder.
 3. Commit the files.
 4. Go to **Settings > Pages**. Under **Build and deployment**, choose **Deploy from a branch**, then `main` and `/ (root)`, and save.
-5. After a minute or two, your page is at `https://YOUR-NAME.github.io/YOUR-REPOSITORY/`.
+5. After a minute or two, your page is at https://sajad2025.github.io/one-page-many-minds/.
 
 To try it on your own computer first, run `python3 -m http.server` in this folder and open `http://localhost:8000`.
 
