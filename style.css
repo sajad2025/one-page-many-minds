@@ -50,7 +50,9 @@ select,input:not([type=checkbox]){border:1px solid var(--line);border-radius:12p
 /* The page */
 #ask{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:12px;box-shadow:0 4px 18px rgb(0 0 0/.06)}
 #ask:focus-within{border-color:var(--mute)}
+#ask .head{display:flex;justify-content:space-between;align-items:center;min-height:36px}
 #ask label{font-weight:600;padding:0 6px}
+#copy{min-height:36px}
 #ask textarea{display:block;width:100%;font:18px/1.5 var(--serif);color:var(--ink);background:none;border:0;outline:0;resize:none;padding:4px 6px 10px;max-height:50vh}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
 #who{flex:1 1 260px;display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 6px;font-size:14px;color:var(--mute)}

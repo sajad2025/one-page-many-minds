@@ -304,7 +304,7 @@ function drawTally(run) {
 
 function setPage(v) { $('pageT').value = v; LS.set('page', v); grow($('pageT')); buttons(); }
 function usePage(v) { setPage(v); $('pageT').focus(); scrollTo(0, 0); }
-function buttons() { $('reset').hidden = !(S.runs.length || S.cur || $('pageT').value.trim()); }
+function buttons() { $('copy').hidden = !$('pageT').value; $('reset').hidden = !(S.runs.length || S.cur || $('pageT').value.trim()); }
 
 function draw() {
   const c = S.cur, run = c ? null : S.runs.at(-1), cols = S.cols.slice(0, S.n), ok = cols.every(ready);
@@ -372,6 +372,18 @@ function reset() {
 }
 function undo() { if (!back) return; const b = back; hideToast(); S.runs = b.runs; keepRuns(); setPage(b.page); draw(); }
 
+/* ---- Copy the page, exactly as typed ---- */
+let copied = 0;
+async function copyPage() {
+  const t = $('pageT');
+  let said = 'Copied';
+  // If the browser refuses, select the text so the usual shortcut works.
+  try { await navigator.clipboard.writeText(t.value); } catch { t.focus(); t.select(); said = 'Selected. Press ⌘C or Ctrl+C'; }
+  $('copy').textContent = said;
+  clearTimeout(copied);
+  copied = setTimeout(() => { $('copy').textContent = 'Copy text'; }, 2500);
+}
+
 /* ---- Views ---- */
 function show(v) {
   const settings = v === 'settings';
@@ -392,6 +404,7 @@ $('ask').addEventListener('submit', e => { e.preventDefault(); if (S.cols.slice(
 $('pageT').addEventListener('input', () => { LS.set('page', $('pageT').value); grow($('pageT')); buttons(); });
 $('pageT').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendAll(); } });
 $('reset').addEventListener('click', reset);
+$('copy').addEventListener('click', copyPage);
 $('undo').addEventListener('click', undo);
 $('tries').append(...TRY.map(t => el('button', { type: 'button', click: () => usePage(t) }, t)));
 $('pageT').value = LS.get('page') || '';
