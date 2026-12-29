@@ -1,6 +1,6 @@
 # One page, many minds
 
-Send one page of text to two to six AI models at once, and see where their answers split.
+Send one page of text to up to six AI models at once, and see where their answers split.
 
 - **Same model in every column:** the only difference is chance, so you see how much a model's answer varies.
 - **Different models:** put OpenAI, Google Gemini, Grok and Claude side by side on the same page.

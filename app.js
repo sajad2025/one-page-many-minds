@@ -33,7 +33,7 @@ const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2
 /* ---- State ---- */
 const blank = () => ({ id: '', model: '', level: '', seed: '' });
 const S = {
-  n: Math.min(6, Math.max(2, LS.get('n') || 3)),
+  n: Math.min(6, Math.max(1, LS.get('n') || 3)),
   cols: Array.from({ length: 6 }, (_, i) => ({ ...blank(), ...(LS.get('cols')?.[i] || {}) })),
   remember: !!LS.get('remember'),
   keys: {},
@@ -123,7 +123,7 @@ function disconnect(id) {
 
 function drawColumns() {
   const on = connected();
-  $('count').replaceChildren(...[2, 3, 4, 5, 6].map(n => el('button', { type: 'button', 'aria-pressed': String(S.n === n), click: () => { S.n = n; if (on.length) S.cols.forEach(c => { if (!c.id) give(c, on[0]); }); keepCols(); drawColumns(); } }, String(n))));
+  $('count').replaceChildren(...[1, 2, 3, 4, 5, 6].map(n => el('button', { type: 'button', 'aria-pressed': String(S.n === n), click: () => { S.n = n; if (on.length) S.cols.forEach(c => { if (!c.id) give(c, on[0]); }); keepCols(); drawColumns(); } }, String(n))));
   const same = el('button', { type: 'button', click: () => { const a = S.cols[0]; S.cols.forEach(c => Object.assign(c, { id: a.id, model: a.model, level: a.level })); keepCols(); drawColumns(); } }, 'Same as column 1');
   const mix = el('button', { type: 'button', click: () => { S.n = Math.max(2, on.length); S.cols.forEach((c, i) => give(c, on[i % on.length])); keepCols(); drawColumns(); } }, 'One from each company');
   same.disabled = !ready(S.cols[0]);
@@ -277,12 +277,13 @@ function buttons() { $('reset').hidden = !(S.runs.length || S.cur || $('pageT').
 
 function draw() {
   const c = S.cur, run = c ? null : S.runs.at(-1), cols = S.cols.slice(0, S.n), ok = cols.every(ready);
-  $('title').textContent = 'One page, ' + WORD[S.n] + ' minds';
+  $('title').textContent = 'One page, ' + WORD[S.n] + (S.n === 1 ? ' mind' : ' minds');
   $('lede').textContent = !ok ? 'Send the same page to several AI models at once and see where their answers split.'
+    : S.n === 1 ? 'Just one model for now. Add columns in Settings to compare.'
     : new Set(cols.map(sig)).size === 1 ? cap(WORD[S.n]) + ' copies of the same model read the same page. Only chance is different.'
     : cap(WORD[S.n]) + ' columns, side by side, all answering the same page.';
   $('who').replaceChildren(...(ok ? cols.map((x, i) => el('span', { className: 'k' + (i + 1) }, pretty(x.id, x.model) + (x.level ? ', ' + LEVEL[x.level].toLowerCase() : ''))) : ['Add a key in Settings to start.']));
-  $('send').textContent = c ? 'Asking…' : ok ? (S.n === 2 ? 'Send to both' : 'Send to all ' + WORD[S.n]) : 'Open Settings';
+  $('send').textContent = c ? 'Asking…' : ok ? (S.n === 1 ? 'Send' : S.n === 2 ? 'Send to both' : 'Send to all ' + WORD[S.n]) : 'Open Settings';
   $('send').disabled = !!c;
   $('tries').hidden = !!c || S.runs.length > 0;
   $('now').hidden = !c && !run;
@@ -307,7 +308,7 @@ function draw() {
     $('say').replaceChildren(...[
       cmp && el('p', { className: 'big' }, verdict(cmp)),
       cmp && el('label', { className: 'check' }, el('input', { type: 'checkbox', id: 'marks', checked: S.marks, onchange: e => { S.marks = e.target.checked; LS.set('marks', S.marks); draw(); $('marks').focus(); } }), 'Underline words only one column used'),
-      el('p', { className: 'mini tip' }, 'Tap a model’s name to widen its column. Tap it again to see them all.'),
+      run.cols.length > 1 && el('p', { className: 'mini tip' }, 'Tap a model’s name to widen its column. Tap it again to see them all.'),
     ].filter(Boolean));
   }
   drawTally(run);
