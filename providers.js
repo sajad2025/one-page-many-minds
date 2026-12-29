@@ -162,9 +162,20 @@ const PROVIDERS = {
     request: a => {
       const r = chatCompletions('https://openrouter.ai/api/v1/chat/completions')({ ...a, level: '' });
       if (a.level) r.body.reasoning = { effort: a.level };
-      // Without this, a host that can't use the seed would quietly ignore it.
-      if (a.seed !== '') r.body.provider = { require_parameters: true };
+      // require_parameters: a host that can't use the seed would otherwise quietly ignore it.
+      if (a.seed !== '') r.body.provider = { require_parameters: true, ...(a.hosts?.length && { order: a.hosts }) };
       return r;
+    },
+    // Hosts run a model at different precisions, so a seed can only repeat on the same one.
+    // This always gives the same order: 8-bit or better first, then the cheapest. It leaves out special tiers,
+    // and "contributor" hosts, which may trade a lower price for use of your text.
+    hosts: async (model, level) => {
+      const res = await fetch('https://openrouter.ai/api/v1/models/' + encodeURI(model) + '/endpoints');
+      const rough = e => !/^(int8|fp8|mxfp8|fp16|bf16|fp32)$/.test(e.quantization), cost = e => Number(e.pricing.prompt) + Number(e.pricing.completion);
+      return (await res.json()).data.endpoints
+        .filter(e => ['seed', ...(level ? ['reasoning'] : [])].every(x => e.supported_parameters.includes(x)) && !/\/(flex|spot|fast|priority|turbo|ultrafast|highspeed|contributor)(\/|$)/.test(e.tag))
+        .sort((a, b) => rough(a) - rough(b) || cost(a) - cost(b) || a.tag.localeCompare(b.tag))
+        .slice(0, 3).map(e => e.tag);
     },
     read: readChatCompletions,
   },
@@ -199,7 +210,7 @@ function chatCompletions(url) {
 function readChatCompletions(e) {
   if (e.error) return { error: e.error.message || String(e.error) };
   const c = e.choices?.[0];
-  return { text: c?.delta?.content || c?.delta?.refusal || '', cut: c?.finish_reason === 'length', stopped: c?.finish_reason === 'content_filter' };
+  return { host: e.provider, text: c?.delta?.content || c?.delta?.refusal || '', cut: c?.finish_reason === 'length', stopped: c?.finish_reason === 'content_filter' };
 }
 
 /* ---- Calling ---- */
@@ -240,12 +251,22 @@ async function listModels(id, key) {
   return p.readList(await res.json());
 }
 
+/** Looked up once per model, so every column and every send asks for the same hosts. */
+const hostLists = {};
+function sameHosts(p, model, level) {
+  const k = model + (level ? '|thinking' : '');
+  return hostLists[k] ||= p.hosts(model, level).catch(() => { delete hostLists[k]; return []; });
+}
+
 /**
  * Send the page to one model and stream the answer.
  * The page is the whole message: nothing is added before or after it.
  */
 async function ask({ id, model, level, seed, info, key, page, signal, onText }) {
-  const p = PROVIDERS[id], { url, headers, body } = p.request({ model, level, seed: takesSeed(id, info) ? seed : '', info, key, page });
+  const p = PROVIDERS[id];
+  if (!takesSeed(id, info)) seed = '';
+  const hosts = seed !== '' && p.hosts ? await sameHosts(p, model, level) : [];
+  const { url, headers, body } = p.request({ model, level, seed, hosts, info, key, page });
   let res;
   try {
     res = await fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -255,7 +276,7 @@ async function ask({ id, model, level, seed, info, key, page, signal, onText }) 
   }
   if (!res.ok) throw await explain(p, res, key);
 
-  let text = '', cut = false, stopped = false, buf = '';
+  let text = '', cut = false, stopped = false, buf = '', host = '';
   const take = block => {
     const data = block.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('\n');
     if (!data || data === '[DONE]') return;
@@ -263,6 +284,7 @@ async function ask({ id, model, level, seed, info, key, page, signal, onText }) 
     if (r.error) throw new Error(p.name + ' said: ' + r.error.replaceAll(key, '…'));
     if (r.text) { text += r.text; onText(text); }
     cut ||= !!r.cut;
+    host ||= r.host || '';
     stopped ||= !!r.stopped;
   };
   const reader = res.body.getReader(), dec = new TextDecoder();
@@ -276,5 +298,5 @@ async function ask({ id, model, level, seed, info, key, page, signal, onText }) 
     if (step.done) break;
   }
   if (!text.trim()) throw new Error(stopped ? p.name + ' declined this page.' : cut ? p.name + ' used all its room on thinking. Try a lower level.' : p.name + ' sent back an empty answer.');
-  return { text, cut };
+  return { text, cut, host };
 }

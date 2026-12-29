@@ -209,6 +209,7 @@ async function sendAll() {
         if (S.cur === cur && live[i]) { live[i].textContent = c.text; live[i].classList.remove('wait'); }
       } });
       c.text = plain(r.text) + (r.cut ? ' […cut short]' : '');
+      c.host = r.host;
     } catch (e) {
       c.err = e.message || 'Something went wrong.';
       c.text = '';
@@ -224,7 +225,7 @@ async function sendAll() {
 function stop() { S.cur = null; ctl?.abort(); draw(); }
 
 /* ---- Drawing the answers ---- */
-const detail = c => [c.level === 'none' ? 'Thinking off' : c.level ? LEVEL[c.level] + ' thinking' : '', c.seed !== '' ? 'Seed ' + c.seed : ''].filter(Boolean).join(', ');
+const detail = c => [c.level === 'none' ? 'Thinking off' : c.level ? LEVEL[c.level] + ' thinking' : '', c.seed !== '' ? 'Seed ' + c.seed : '', c.host ? 'Run by ' + c.host : ''].filter(Boolean).join(', ');
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
