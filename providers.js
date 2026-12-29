@@ -141,7 +141,7 @@ const PROVIDERS = {
     hint: 'Open models such as Gemma, DeepSeek and Qwen, some of them free. Your page goes through OpenRouter to a company that runs the model.',
     keyUrl: 'https://openrouter.ai/settings/keys',
     seeds: true,
-    models: ['z-ai/glm-5.3:free', 'nvidia/nemotron-3.5-lightning:free', 'deepseek/deepseek-v4.1-flash', 'qwen/qwen4-35b-a3b', 'mistralai/mistral-5-flash'],
+    models: ['qwen/qwen4-35b-a3b', 'deepseek/deepseek-v4.1-flash', 'mistralai/mistral-5-flash', 'z-ai/glm-5.3:free', 'nvidia/nemotron-3.5-lightning:free'],
     levels: (id, info) => info?.levels || [],
     // The model list is public, so it can't tell a good key from a bad one. This can.
     check: key => ({ url: 'https://openrouter.ai/api/v1/key', headers: { Authorization: 'Bearer ' + key } }),
