@@ -3,7 +3,7 @@
 {
 const $ = id => document.getElementById(id);
 const IDS = Object.keys(PROVIDERS);
-const WORD = ['', 'one', 'two', 'three', 'four', 'five'];
+const WORD = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 const LEVEL = { '': 'Auto', none: 'Off', minimal: 'Very low', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high', max: 'Max' };
 const TRY = ['Pick a number from 1 to 100. Reply with only the number.', 'Write the first sentence of a story about a lighthouse.', 'What is 17 × 23?', 'Is a hot dog a sandwich? Answer in one short paragraph.'];
 
@@ -33,8 +33,8 @@ const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2
 /* ---- State ---- */
 const blank = () => ({ id: '', model: '', level: '', seed: '' });
 const S = {
-  n: Math.min(5, Math.max(2, LS.get('n') || 3)),
-  cols: Array.from({ length: 5 }, (_, i) => ({ ...blank(), ...(LS.get('cols')?.[i] || {}) })),
+  n: Math.min(6, Math.max(2, LS.get('n') || 3)),
+  cols: Array.from({ length: 6 }, (_, i) => ({ ...blank(), ...(LS.get('cols')?.[i] || {}) })),
   remember: !!LS.get('remember'),
   keys: {},
   lists: LS.get('lists') || {},
@@ -123,7 +123,7 @@ function disconnect(id) {
 
 function drawColumns() {
   const on = connected();
-  $('count').replaceChildren(...[2, 3, 4, 5].map(n => el('button', { type: 'button', 'aria-pressed': String(S.n === n), click: () => { S.n = n; keepCols(); drawColumns(); } }, String(n))));
+  $('count').replaceChildren(...[2, 3, 4, 5, 6].map(n => el('button', { type: 'button', 'aria-pressed': String(S.n === n), click: () => { S.n = n; if (on.length) S.cols.forEach(c => { if (!c.id) give(c, on[0]); }); keepCols(); drawColumns(); } }, String(n))));
   const same = el('button', { type: 'button', click: () => { const a = S.cols[0]; S.cols.forEach(c => Object.assign(c, { id: a.id, model: a.model, level: a.level })); keepCols(); drawColumns(); } }, 'Same as column 1');
   const mix = el('button', { type: 'button', click: () => { S.n = Math.max(2, on.length); S.cols.forEach((c, i) => give(c, on[i % on.length])); keepCols(); drawColumns(); } }, 'One from each company');
   same.disabled = !ready(S.cols[0]);
