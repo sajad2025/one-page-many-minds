@@ -226,26 +226,56 @@ function stop() { S.cur = null; ctl?.abort(); draw(); }
 /* ---- Drawing the answers ---- */
 const detail = c => [c.level === 'none' ? 'Thinking off' : c.level ? LEVEL[c.level] + ' thinking' : '', c.seed !== '' ? 'Seed ' + c.seed : ''].filter(Boolean).join(', ');
 
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
+const arrows = () => svg('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' },
+  svg('path', { class: 'out', d: 'M1.5 8h13M4.5 5l-3 3 3 3M11.5 5l3 3-3 3' }),
+  svg('path', { class: 'in', d: 'M1 8h5M3.5 5.5 6 8l-2.5 2.5M15 8h-5M12.5 5.5 10 8l2.5 2.5' }));
+
+// Which column is widened and how far each is scrolled, so redrawing the same answers keeps both.
+const views = new WeakMap();
+
 function columns(cols, streaming) {
   const good = cols.filter(c => c.text), cmp = !streaming && good.length > 1 ? compare(good.map(c => c.text)) : null;
   const wrap = el('div', { className: 'cols' });
   wrap.style.setProperty('--n', cols.length);
-  const widen = i => {
-    const kids = [...wrap.children], open = !kids[i].classList.contains('on');
-    wrap.classList.toggle('wide', open);
-    wrap.style.setProperty('--wide', kids.map((_, j) => j === i ? 'minmax(0,1fr)' : '32px').join(' '));
-    kids.forEach((x, j) => { x.classList.toggle('on', open && j === i); x.firstChild.setAttribute('aria-expanded', String(open && j === i)); });
+  const view = views.get(cols) || { on: -1, nodes: [] }, tops = view.nodes.map(a => a.scrollTop);
+  views.set(cols, view);
+  const size = () => {
+    const kids = [...wrap.children];
+    wrap.classList.toggle('wide', view.on >= 0);
+    wrap.style.setProperty('--wide', kids.map((_, j) => j === view.on ? 'var(--on)' : 'var(--off)').join(' '));
+    kids.forEach((x, j) => {
+      x.classList.toggle('on', j === view.on);
+      if (cols.length < 2) return;
+      x.firstChild.setAttribute('aria-expanded', String(j === view.on));
+      x.firstChild.title = j === view.on ? 'Make the columns equal again' : 'Widen this column';
+    });
   };
   const nodes = cols.map((c, i) => {
-    const a = el('div', { className: 'a' + (c.err ? ' bad' : c.text ? '' : ' wait') }, c.err || c.text || 'Thinking…');
+    const a = el('div', { className: 'a' + (c.err ? ' bad' : c.text ? '' : ' wait'), tabIndex: 0, role: 'region', 'aria-label': c.label + ', column ' + (i + 1) }, c.err || c.text || 'Thinking…');
     if (cmp && c.text) paint(a, cmp, good.indexOf(c));
     wrap.append(el('article', { className: 'col k' + (i + 1) },
-      el('button', { type: 'button', className: 'h', 'aria-expanded': 'false', click: () => widen(i) }, c.label),
+      cols.length < 2 ? el('div', { className: 'h' }, c.label)
+        : el('button', { type: 'button', className: 'h', click: () => { view.on = view.on === i ? -1 : i; size(); aim(); } }, el('span', {}, c.label), arrows()),
       detail(c) && el('p', { className: 'sub' }, detail(c)), a,
       !streaming && c.text && el('button', { type: 'button', className: 'lite', click(e) { const p = $('pageT'); setPage(p.value.trim() + '\n\n' + c.text + '\n\n'); e.target.textContent = 'Added'; e.target.disabled = true; } }, 'Add to page')));
     return a;
   });
-  return { wrap, cmp, nodes };
+  size();
+  view.nodes = nodes;
+  const mount = place => { place.replaceChildren(wrap); nodes.forEach((a, i) => { a.scrollTop = tops[i] || 0; }); };
+  return { wrap, cmp, nodes, mount };
+}
+
+/** Point each coloured line at the middle of its column, wherever that is now. */
+function aim() {
+  const f = $('fork').getBoundingClientRect();
+  if (!f.width) return;
+  $('live').querySelectorAll('.col').forEach((c, i) => {
+    const r = c.getBoundingClientRect(), x = (r.left + r.width / 2 - f.left) / f.width * 600;
+    $('fork').children[i]?.setAttribute('d', `M300 0C300 28 ${x} 14 ${x} 46`);
+  });
 }
 
 const sig = c => c.id + '|' + c.model + '|' + c.level;
@@ -290,28 +320,23 @@ function draw() {
   $('now').hidden = !c && !run;
   buttons();
 
-  const shown = c?.cols || run?.cols || [], NS = 'http://www.w3.org/2000/svg';
+  const shown = c?.cols || run?.cols || [];
   $('fork').classList.toggle('many', shown.length > 3);
-  $('fork').replaceChildren(...shown.map((_, i) => {
-    const x = (i + .5) / shown.length * 600, p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', `M300 0C300 28 ${x} 14 ${x} 46`);
-    p.setAttribute('class', 'k' + (i + 1));
-    return p;
-  }));
+  $('fork').replaceChildren(...shown.map((_, i) => svg('path', { class: 'k' + (i + 1) })));
   if (c) {
-    const { wrap, nodes } = columns(c.cols, true);
+    const { nodes, mount } = columns(c.cols, true);
     live = nodes;
-    $('live').replaceChildren(wrap);
+    mount($('live'));
     $('say').replaceChildren(el('button', { type: 'button', click: stop }, 'Stop'));
   } else if (run) {
-    const { wrap, cmp } = columns(run.cols);
-    $('live').replaceChildren(wrap);
+    const { cmp, mount } = columns(run.cols);
+    mount($('live'));
     $('say').replaceChildren(...[
       cmp && el('p', { className: 'big' }, verdict(cmp)),
       cmp && el('label', { className: 'check' }, el('input', { type: 'checkbox', id: 'marks', checked: S.marks, onchange: e => { S.marks = e.target.checked; LS.set('marks', S.marks); draw(); $('marks').focus(); } }), 'Underline words only one column used'),
-      run.cols.length > 1 && el('p', { className: 'mini tip' }, 'Tap a model’s name to widen its column. Tap it again to see them all.'),
     ].filter(Boolean));
   }
+  aim();
   drawTally(run);
 
   const old = S.runs.slice(0, c ? undefined : -1).reverse(), list = S.more ? old : old.slice(0, 12), P = $('past');
@@ -359,6 +384,8 @@ function show(v) {
 }
 $('tabPage').addEventListener('click', () => { show('page'); scrollTo(0, 0); });
 $('tabSettings').addEventListener('click', () => { show('settings'); scrollTo(0, 0); });
+addEventListener('resize', aim);
+$('live').addEventListener('scroll', aim);
 addEventListener('hashchange', () => show(location.hash === '#settings' ? 'settings' : 'page'));
 $('remember').addEventListener('change', e => { S.remember = e.target.checked; keepKeys(); drawKeys(); });
 $('ask').addEventListener('submit', e => { e.preventDefault(); if (S.cols.slice(0, S.n).every(ready)) sendAll(); else show('settings'); });
