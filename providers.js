@@ -179,10 +179,11 @@ async function explain(provider, res, key) {
   } catch { /* no body to read */ }
   msg = msg.replaceAll(key, '…').replace(/\s+/g, ' ').trim().slice(0, 280);
   const badKey = res.status === 401 || /api[ _-]?key.*(invalid|incorrect|not valid)|(invalid|incorrect).*api[ _-]?key/i.test(msg);
+  const said = (msg ? ' It said: “' + msg + '”' : '') + ' (error ' + res.status + ')';
   const text =
     badKey ? provider.name + ' didn’t accept this key. Check it in Settings.' :
-    res.status === 429 ? provider.name + ' says you’ve hit a limit or run out of credit.' :
-    res.status >= 500 ? provider.name + ' is having trouble right now. Try again in a minute.' :
+    res.status === 429 ? provider.name + ' says you’ve hit a limit or run out of credit, or this model isn’t in your plan.' + said :
+    res.status >= 500 ? provider.name + ' is having trouble right now. Try again in a minute.' + said :
     provider.name + ' said: ' + (msg || 'error ' + res.status);
   return Object.assign(new Error(text), { badKey });
 }
