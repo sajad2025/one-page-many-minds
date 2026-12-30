@@ -101,7 +101,7 @@ const PROVIDERS = {
     name: 'Claude',
     keyUrl: 'https://platform.claude.com/settings/keys',
     seeds: false,
-    models: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'],
+    models: ['claude-opus-5-5', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'],
     levels: (id, info) =>
       info?.levels ||
       (/opus-4-6|sonnet-4-6/.test(id) ? [...LMH, 'max'] :
