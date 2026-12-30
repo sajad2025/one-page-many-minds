@@ -134,7 +134,8 @@ function drawColumns() {
   $('presets').replaceChildren(same, mix);
   if (!on.length) return $('cols').replaceChildren(el('p', { className: 'warn' }, el('a', { href: '#settings' }, 'Add a key in Settings'), ', and you can pick a model for each column here.'));
 
-  $('cols').replaceChildren(...S.cols.slice(0, S.n).map((c, i) => {
+  // The field names once, above all the rows. Each field still carries its own name for screen readers.
+  $('cols').replaceChildren(el('div', { className: 'names', 'aria-hidden': 'true' }, el('span'), ...['Company', 'Model', 'Thinking', 'Seed'].map(t => el('span', {}, t))), ...S.cols.slice(0, S.n).map((c, i) => {
     const change = patch => { Object.assign(c, patch); if (!levels(c).includes(c.level)) c.level = ''; keepCols(); drawColumns(); };
     const listed = models(c.id).some(m => m.id === c.model);
     const firm = el('select', { id: 'firm-' + i, onchange: e => { give(c, e.target.value); c.other = false; keepCols(); drawColumns(); $('firm-' + i)?.focus(); } },
@@ -149,8 +150,8 @@ function drawColumns() {
     const canSeed = c.id && takesSeed(c.id, info(c));
     const seed = el('input', { id: 'seed-' + i, type: 'number', min: 0, max: 2147483647, step: 1, inputMode: 'numeric', value: canSeed ? c.seed : '', placeholder: canSeed ? 'Random' : 'Not offered', oninput: e => { const v = e.target.value; c.seed = /^\d{1,10}$/.test(v) ? String(Math.min(+v, 2147483647)) : ''; keepCols(); } });
     seed.disabled = !canSeed;
-    const wrapL = (text, cls, x) => el('label', { className: cls }, text, x);
-    return el('div', { className: 'agent k' + (i + 1) }, el('b', {}, 'Column ' + (i + 1)),
+    const wrapL = (text, cls, x) => el('label', { className: cls }, el('span', { className: 't' }, text), x);
+    return el('div', { className: 'agent k' + (i + 1), role: 'group', 'aria-label': 'Column ' + (i + 1) }, el('b', { 'aria-hidden': 'true' }, String(i + 1)),
       wrapL('Company', 'f', firm), wrapL('Model', 'm', pick), wrapL('Thinking', '', think), wrapL('Seed', '', seed),
       c.id && (c.other || !listed) && wrapL('Model name, exactly as ' + PROVIDERS[c.id].name + ' writes it', 'other',
         el('input', { id: 'other-' + i, value: c.model, autocomplete: 'off', spellcheck: false, autocapitalize: 'off', onchange: e => change({ model: e.target.value.trim(), other: true }) })));
