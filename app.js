@@ -129,7 +129,7 @@ function drawColumns() {
   if (on.length) S.cols.slice(0, S.n).forEach(c => { if (!S.keys[c.id]) give(c, on[0]); });
   bar();
   $('count').replaceChildren(...[1, 2, 3, 4, 5, 6].map(n => el('button', { type: 'button', 'aria-pressed': String(S.n === n), click: () => { S.n = n; if (on.length) S.cols.forEach(c => { if (!c.id) give(c, on[0]); }); keepCols(); drawColumns(); } }, String(n))));
-  if (!on.length) return $('cols').replaceChildren(el('p', { className: 'warn' }, el('a', { href: '#settings' }, 'Add a key in Settings'), ', and you can pick a model for each column here.'));
+  if (!on.length) return $('cols').replaceChildren(el('p', { className: 'warn' }, el('a', { href: '#settings' }, 'Add a key in Settings'), ', and you can pick a model for each agent here.'));
 
   // The field names once, above all the rows. Each field still carries its own name for screen readers.
   $('cols').replaceChildren(el('div', { className: 'names', 'aria-hidden': 'true' }, el('span'), ...['Company', 'Model', 'Thinking', 'Seed'].map(t => el('span', {}, t))), ...S.cols.slice(0, S.n).map((c, i) => {
