@@ -37,7 +37,7 @@ const PROVIDERS = {
     name: 'Google Gemini',
     keyUrl: 'https://aistudio.google.com/apikey',
     seeds: true,
-    models: ['gemini-4-neon', 'gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+    models: ['gemini-4-neon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
     levels: id =>
       /gemini-4-(neon|hydrogen)/.test(id) ? [...LMH, 'xhigh'] :
       /gemini-(4|3\.8|3\.1-pro)/.test(id) ? LMH :
