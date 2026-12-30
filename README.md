@@ -6,7 +6,7 @@ Send one prompt to up to six AI models at once and compare their answers side by
 
 - **Compare models:** OpenAI, Google Gemini, Grok, Claude, and open models through OpenRouter.
 - **Measure consistency:** run the same model in several columns to see how much its answers vary.
-- **Ask about files:** attach `.pdf`, `.tex`, `.txt` and `.md` files, and every model gets them with your prompt. Grok doesn't take PDFs here.
+- **Ask about files:** attach `.pdf`, `.tex`, `.txt` and `.md` files, and every model gets the same text with your prompt. PDFs are converted to text in your browser, without their images.
 - **Control each column:** choose the model, the thinking level and, where supported, a fixed seed.
 
 ## Getting started
@@ -34,4 +34,4 @@ python3 -m http.server
 
 Then open http://localhost:8000. Provider and model settings are in [`providers.js`](providers.js).
 
-Fonts: Newsreader and Hanken Grotesk, under the [SIL Open Font License](fonts/).
+PDF reading uses [PDF.js](https://mozilla.github.io/pdf.js/), under the [Apache License 2.0](pdfjs/LICENSE). Fonts: Newsreader and Hanken Grotesk, under the [SIL Open Font License](fonts/).

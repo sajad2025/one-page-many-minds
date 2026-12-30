@@ -160,13 +160,13 @@ const MB = 1024 * 1024, PDF_MAX = 20;
 function note(t) { $('fileNote').textContent = t; $('fileNote').hidden = !t; }
 function setFiles(files) {
   S.files = files;
-  // Too big for the browser's storage, so after a reload a PDF has to be attached again.
+  // Dropped first, so files too big to store don't leave an old list behind.
   SS.drop('files');
-  SS.set('files', files.map(f => f.pdf ? { name: f.name } : f));
+  SS.set('files', files);
   $('files').hidden = !files.length;
   $('files').replaceChildren(...files.map(f => {
-    const n = f.pdf ? 0 : (f.text.match(/\S+/g) || []).length;
-    return el('span', {}, el('b', {}, f.name), el('i', {}, f.pdf ? Math.max(.1, f.size / MB).toFixed(1) + ' MB' : n.toLocaleString() + (n === 1 ? ' word' : ' words')),
+    const n = (f.text.match(/\S+/g) || []).length;
+    return el('span', {}, el('b', {}, f.name), el('i', {}, (f.pages ? f.pages + (f.pages === 1 ? ' page, ' : ' pages, ') : '') + n.toLocaleString() + (n === 1 ? ' word' : ' words')),
       el('button', { type: 'button', className: 'lite', 'aria-label': 'Remove ' + f.name, click: () => { note(''); setFiles(S.files.filter(x => x !== f)); $('attach').focus(); } }, '×'));
   }));
   buttons();
@@ -183,19 +183,22 @@ async function readFile(f) {
   if (!text.trim()) throw f.name + ' is empty.';
   return { name: f.name, text };
 }
+/** PDFs become text here, in the browser, so every model reads the same thing. The converter loads on first use. */
 async function readPdf(f) {
   if (f.size > PDF_MAX * MB) throw f.name + ' is over the ' + PDF_MAX + ' MB limit.';
-  let start, url;
+  let lib, convert, got;
   try {
-    start = await f.slice(0, 1024).text();
-    url = await new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result); r.onerror = no; r.readAsDataURL(f); });
-  } catch { throw f.name + ' couldn’t be read.'; }
-  if (!start.includes('%PDF-')) throw f.name + ' doesn’t look like a PDF.';
-  return { name: f.name, size: f.size, pdf: url.slice(url.indexOf(',') + 1) };
+    [lib, { pdfText: convert }] = await Promise.all([import('./pdfjs/pdf.min.mjs'), import('./pdftext.mjs')]);
+    lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.mjs';
+  } catch { throw 'The PDF converter didn’t load. Check your connection and try again.'; }
+  try { got = await convert(new Uint8Array(await f.arrayBuffer()), lib); }
+  catch (e) { throw f.name + (e?.name === 'PasswordException' ? ' is locked with a password.' : ' couldn’t be read as a PDF.'); }
+  if (got.blank === got.pages) throw f.name + ' has no text in it. It may be a scan, which this page can’t read.';
+  return { name: f.name, text: got.text, pages: got.pages, blank: got.blank };
 }
 /** Attach what we still have, and name what has to be attached again. */
 function restoreFiles(files) {
-  const have = files.filter(f => f.text || f.pdf), gone = files.filter(f => !have.includes(f)).map(f => f.name);
+  const have = files.filter(f => f.text), gone = files.filter(f => !have.includes(f)).map(f => f.name);
   setFiles(have);
   note(gone.length ? 'Please attach again: ' + gone.join(', ') + '.' : '');
 }
@@ -208,16 +211,12 @@ async function addFiles(list) {
   const added = got.filter(r => r.value).map(r => r.value);
   // Attaching a file with the same name again replaces the old copy.
   const problems = got.filter(r => r.reason).map(r => r.reason);
-  let room = PDF_MAX * MB;
-  setFiles([...new Map([...S.files, ...added].map(f => [f.name, f])).values()].filter(f => {
-    if (!f.pdf || (room -= f.size) >= 0) return true;
-    room += f.size;
-    problems.push(f.name + ' wasn’t attached: PDFs can add up to ' + PDF_MAX + ' MB.');
-  }));
+  for (const f of added) if (f.blank) problems.push(f.name + ': no text found on ' + f.blank + ' of its ' + f.pages + ' pages.');
+  setFiles([...new Map([...S.files, ...added].map(f => [f.name, f])).values()]);
   note(problems.join(' '));
 }
-/** The text each model gets: the page, then each text file between tags that carry its name. PDFs go alongside it. */
-const message = (page, files) => [page, ...files.filter(f => !f.pdf).map(f => '<file name="' + f.name.replace(/"/g, '') + '">\n' + f.text + '\n</file>')].filter(Boolean).join('\n\n');
+/** The text each model gets: the page, then each file between tags that carry its name. */
+const message = (page, files) => [page, ...files.map(f => '<file name="' + f.name.replace(/"/g, '') + '">\n' + f.text + '\n</file>')].filter(Boolean).join('\n\n');
 
 /* ---- Sending ---- */
 let ctl = null, live = [];
@@ -227,7 +226,7 @@ async function sendAll() {
   if (!cols.every(ready)) return show('settings');
   hideToast();
   note('');
-  const sent = message(page, files), pdfs = files.filter(f => f.pdf);
+  const sent = message(page, files);
   const cur = S.cur = { page, files, cols: cols.map(c => ({ id: c.id, model: c.model, label: pretty(c.id, c.model), level: c.level, seed: takesSeed(c.id, info(c)) ? c.seed : '', text: '', err: '' })) };
   draw();
   requestAnimationFrame(() => $('now').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
@@ -235,7 +234,7 @@ async function sendAll() {
   const signal = ctl.signal;
   await Promise.all(cur.cols.map(async (c, i) => {
     try {
-      const r = await ask({ ...c, info: info(c), key: S.keys[c.id], page: sent, pdfs, signal, onText: t => {
+      const r = await ask({ ...c, info: info(c), key: S.keys[c.id], page: sent, signal, onText: t => {
         c.text = plain(t);
         if (S.cur === cur && live[i]) { live[i].textContent = c.text; live[i].classList.remove('wait'); }
       } });
