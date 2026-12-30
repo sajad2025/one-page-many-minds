@@ -110,8 +110,6 @@ footer{margin-top:30px}
 #columns .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 #columns h2{margin-right:4px}
 #count button{min-height:38px;min-width:40px;padding:6px 10px}
-#presets{display:flex;flex-wrap:wrap;gap:8px}
-#presets button{min-height:38px;padding:6px 12px;font-size:15px}
 #cols{margin-top:10px}
 .agent,.names{display:grid;grid-template-columns:22px minmax(0,1.3fr) minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr);gap:4px 8px;align-items:center}
 .names{font-size:13px;color:var(--mute);padding:0 10px 2px}

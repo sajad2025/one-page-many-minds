@@ -129,11 +129,6 @@ function drawColumns() {
   if (on.length) S.cols.slice(0, S.n).forEach(c => { if (!S.keys[c.id]) give(c, on[0]); });
   bar();
   $('count').replaceChildren(...[1, 2, 3, 4, 5, 6].map(n => el('button', { type: 'button', 'aria-pressed': String(S.n === n), click: () => { S.n = n; if (on.length) S.cols.forEach(c => { if (!c.id) give(c, on[0]); }); keepCols(); drawColumns(); } }, String(n))));
-  const same = el('button', { type: 'button', click: () => { const a = S.cols[0]; S.cols.forEach(c => Object.assign(c, { id: a.id, model: a.model, level: a.level })); keepCols(); drawColumns(); } }, 'Same as column 1');
-  const mix = el('button', { type: 'button', click: () => { S.n = Math.max(2, on.length); S.cols.forEach((c, i) => give(c, on[i % on.length])); keepCols(); drawColumns(); } }, 'One from each company');
-  same.disabled = !ready(S.cols[0]);
-  mix.disabled = on.length < 2;
-  $('presets').replaceChildren(same, mix);
   if (!on.length) return $('cols').replaceChildren(el('p', { className: 'warn' }, el('a', { href: '#settings' }, 'Add a key in Settings'), ', and you can pick a model for each column here.'));
 
   // The field names once, above all the rows. Each field still carries its own name for screen readers.
