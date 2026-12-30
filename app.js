@@ -138,7 +138,7 @@ function drawColumns() {
     const firm = el('select', { id: 'firm-' + i, onchange: e => { give(c, e.target.value); c.other = false; keepCols(); drawColumns(); refocus('firm-' + i); } },
       ...on.map(id => el('option', { value: id, selected: c.id === id }, PROVIDERS[id].name)));
     const pick = el('select', { id: 'model-' + i, onchange: e => { const m = e.target.value; m === '' ? change({ model: '', other: true }) : change({ model: m, other: false }); m === '' ? $('other-' + i)?.focus() : refocus('model-' + i); } },
-      ...models(c.id).map(m => el('option', { value: m.id, selected: c.model === m.id && !c.other }, m.label || pretty(c.id, m.id))),
+      ...models(c.id).map(m => el('option', { value: m.id, selected: c.model === m.id && !c.other }, pretty(c.id, m.id))),
       el('option', { value: '', selected: c.other || !listed }, 'Another ' + PROVIDERS[c.id].name + ' model…'));
     const lv = levels(c);
     const think = el('select', { id: 'level-' + i, onchange: e => { change({ level: e.target.value }); refocus('level-' + i); } },
