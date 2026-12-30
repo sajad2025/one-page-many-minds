@@ -39,6 +39,7 @@ const S = {
   notes: {},
   runs: LS.get('runs') || [],
   cur: null,
+  open: -1,
   files: SS.get('files') || [],
   more: false,
 };
@@ -121,39 +122,87 @@ function disconnect(id) {
   drawSettings();
 }
 
-function drawColumns() {
-  const on = connected();
-  $('count').replaceChildren(...[1, 2, 3, 4, 5, 6].map(n => el('button', { type: 'button', 'aria-pressed': String(S.n === n), click: () => { S.n = n; if (on.length) S.cols.forEach(c => { if (!c.id) give(c, on[0]); }); keepCols(); drawColumns(); } }, String(n))));
-  const same = el('button', { type: 'button', click: () => { const a = S.cols[0]; S.cols.forEach(c => Object.assign(c, { id: a.id, model: a.model, level: a.level })); keepCols(); drawColumns(); } }, 'Same as column 1');
-  const mix = el('button', { type: 'button', click: () => { S.n = Math.max(2, on.length); S.cols.forEach((c, i) => give(c, on[i % on.length])); keepCols(); drawColumns(); } }, 'One from each company');
-  same.disabled = !ready(S.cols[0]);
-  mix.disabled = on.length < 2;
-  $('presets').replaceChildren(same, mix);
-  if (!on.length) return $('cols').replaceChildren(el('p', { className: 'warn' }, 'Add a key above, and you can pick a model for each column here.'));
-
-  $('cols').replaceChildren(...S.cols.slice(0, S.n).map((c, i) => {
-    const change = patch => { Object.assign(c, patch); if (!levels(c).includes(c.level)) c.level = ''; keepCols(); drawColumns(); };
-    const listed = models(c.id || on[0]).some(m => m.id === c.model);
-    const pick = el('select', { id: 'model-' + i, onchange: e => { const [id, m] = JSON.parse(e.target.value); m === null ? change({ id, model: '', other: true }) : change({ id, model: m, other: false }); $('model-' + i)?.focus(); } },
-      !c.id && el('option', { value: '["",""]', selected: true, disabled: true }, 'Pick a model'),
-      ...on.map(id => el('optgroup', { label: PROVIDERS[id].name },
-        ...models(id).map(m => el('option', { value: JSON.stringify([id, m.id]), selected: c.id === id && c.model === m.id && !c.other }, m.label || pretty(id, m.id))),
-        el('option', { value: JSON.stringify([id, null]), selected: c.id === id && (c.other || !listed) }, 'Another ' + PROVIDERS[id].name + ' model…'))));
-    const lv = levels(c);
-    const think = el('select', { id: 'level-' + i, onchange: e => { change({ level: e.target.value }); $('level-' + i).focus(); } },
-      ...['', ...lv].map(l => el('option', { value: l, selected: l === c.level }, LEVEL[l] || l)));
-    think.disabled = !lv.length;
-    const canSeed = c.id && takesSeed(c.id, info(c));
-    const seed = el('input', { id: 'seed-' + i, type: 'number', min: 0, max: 2147483647, step: 1, inputMode: 'numeric', value: canSeed ? c.seed : '', placeholder: canSeed ? 'Random' : 'Not offered', oninput: e => { const v = e.target.value; c.seed = /^\d{1,10}$/.test(v) ? String(Math.min(+v, 2147483647)) : ''; keepCols(); } });
-    seed.disabled = !canSeed;
-    const wrapL = (text, cls, x) => el('label', { className: cls }, text, x);
-    return el('div', { className: 'agent k' + (i + 1) }, el('b', {}, 'Column ' + (i + 1)),
-      wrapL('Model', 'm', pick), wrapL('Thinking', '', think), wrapL('Seed', '', seed),
-      c.id && (c.other || !listed) && wrapL('Model name, exactly as ' + PROVIDERS[c.id].name + ' writes it', 'other',
-        el('input', { id: 'other-' + i, value: c.model, autocomplete: 'off', spellcheck: false, autocapitalize: 'off', onchange: e => change({ model: e.target.value.trim(), other: true }) })));
-  }));
+/* ---- Columns, chosen on the page: one pill per column, in its colour ---- */
+const sliders = () => svg('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' },
+  svg('path', { d: 'M2 4.5h12M2 11.5h12' }), svg('circle', { cx: 5.5, cy: 4.5, r: 1.8 }), svg('circle', { cx: 10.5, cy: 11.5, r: 1.8 }));
+function keepAndDraw(focus) { keepCols(); bar(); if (focus) $(focus)?.focus(); }
+function addColumn() {
+  if (S.n >= 6) return;
+  const last = S.cols[S.n - 1];
+  // A new column starts as a copy of the last one, so the same model can run several times.
+  Object.assign(S.cols[S.n], { id: last.id, model: last.model, level: last.level, other: last.other, seed: '' });
+  S.n++;
+  S.open = -1;
+  keepAndDraw(S.n < 6 ? 'add' : 'model-' + (S.n - 1));
 }
-function drawSettings() { drawKeys(); drawColumns(); }
+function removeColumn(i) {
+  S.cols.splice(i, 1);
+  S.cols.push(blank());
+  S.n--;
+  S.open = -1;
+  keepAndDraw('model-' + Math.min(i, S.n - 1));
+}
+function drawPicks() {
+  const on = connected();
+  if (!on.length) {
+    $('opts').hidden = true;
+    return $('picks').replaceChildren(el('a', { href: '#settings' }, 'Add a key in Settings to start.'));
+  }
+  const cols = S.cols.slice(0, S.n);
+  cols.forEach(c => { if (!S.keys[c.id]) give(c, on[0]); });
+  const change = (i, patch, focus) => { const c = S.cols[i]; Object.assign(c, patch); if (!levels(c).includes(c.level)) c.level = ''; keepAndDraw(focus); };
+
+  $('picks').replaceChildren(...[...cols.map((c, i) => {
+    const listed = models(c.id).some(m => m.id === c.model);
+    const pick = el('select', { id: 'model-' + i, 'aria-label': 'Model for column ' + (i + 1), onchange: e => {
+      const [id, m] = JSON.parse(e.target.value);
+      if (m === null) { S.open = i; change(i, { id, model: '', other: true }, 'other-' + i); } else change(i, { id, model: m, other: false }, 'model-' + i);
+    } }, ...on.map(id => el('optgroup', { label: PROVIDERS[id].name },
+      ...models(id).map(m => el('option', { value: JSON.stringify([id, m.id]), selected: c.id === id && c.model === m.id && !c.other }, m.label || pretty(id, m.id))),
+      el('option', { value: JSON.stringify([id, null]), selected: c.id === id && (c.other || !listed) }, c.id === id && (c.other || !listed) && c.model ? c.model : 'Another ' + PROVIDERS[id].name + ' model…'))));
+    const set = [c.level ? (c.level === 'none' ? 'Thinking off' : LEVEL[c.level]) : '', c.seed && takesSeed(c.id, info(c)) ? 'Seed ' + c.seed : ''].filter(Boolean).join(' · ');
+    const more = el('button', { type: 'button', id: 'more-' + i, className: 'more', 'aria-expanded': String(S.open === i), 'aria-controls': 'opts', 'aria-label': 'Thinking and seed for column ' + (i + 1) + (set ? ': ' + set : ''), title: 'Thinking and seed',
+      click: () => { S.open = S.open === i ? -1 : i; bar(); $(S.open === i ? 'level-' + i : 'more-' + i)?.focus(); } }, sliders(), set && el('span', {}, set));
+    return el('span', { className: 'chip k' + (i + 1) + (S.open === i ? ' open' : '') + (ready(c) ? '' : ' bad') }, pick, more,
+      S.n > 1 && el('button', { type: 'button', className: 'x', 'aria-label': 'Remove column ' + (i + 1), title: 'Remove', click: () => removeColumn(i) }, '×'));
+  }),
+  S.n < 6 && el('button', { type: 'button', id: 'add', className: 'lite', 'aria-label': 'Add a column', click: addColumn }, '+ Add'),
+  on.length > 1 && el('button', { type: 'button', className: 'lite', click: () => { S.n = Math.min(6, Math.max(2, on.length)); S.cols.forEach((c, i) => give(c, on[i % on.length])); S.open = -1; keepAndDraw(); } }, 'One from each company')].filter(Boolean));
+
+  // Thinking, seed and any typed-in model name, for the one column whose pill is open.
+  const i = S.open, c = S.cols[i];
+  $('opts').hidden = !(i >= 0 && i < S.n);
+  if ($('opts').hidden) return;
+  const lv = levels(c), canSeed = takesSeed(c.id, info(c));
+  const think = el('select', { id: 'level-' + i, onchange: e => change(i, { level: e.target.value }, 'level-' + i) },
+    ...['', ...lv].map(l => el('option', { value: l, selected: l === c.level }, LEVEL[l] || l)));
+  think.disabled = !lv.length;
+  const seed = el('input', { id: 'seed-' + i, type: 'number', min: 0, max: 2147483647, step: 1, inputMode: 'numeric', value: canSeed ? c.seed : '', placeholder: canSeed ? 'Random' : 'Not offered',
+    oninput: e => { const v = e.target.value; c.seed = /^\d{1,10}$/.test(v) ? String(Math.min(+v, 2147483647)) : ''; keepCols(); },
+    onchange: () => keepAndDraw('seed-' + i),
+    onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); keepAndDraw('seed-' + i); } } });
+  seed.disabled = !canSeed;
+  const listed = models(c.id).some(m => m.id === c.model);
+  $('opts').className = 'k' + (i + 1);
+  $('opts').replaceChildren(...[
+    el('b', {}, 'Column ' + (i + 1) + ': ' + (c.model ? pretty(c.id, c.model) : 'another ' + PROVIDERS[c.id].name + ' model')),
+    (c.other || !listed) && el('label', { className: 'other' }, 'Model name, exactly as ' + PROVIDERS[c.id].name + ' writes it',
+      el('input', { id: 'other-' + i, value: c.model, autocomplete: 'off', spellcheck: false, autocapitalize: 'off',
+        onchange: e => change(i, { model: e.target.value.trim(), other: true }, 'other-' + i),
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } })),
+    el('label', {}, 'Thinking', think), el('label', {}, 'Seed', seed),
+    el('p', { className: 'mini' }, '“Auto” leaves the thinking level to the company. A fixed seed asks for the same roll of the dice each time. Companies treat it as best effort, not a promise, and Claude and some open models don’t offer one.'),
+    el('button', { type: 'button', className: 'lite', click: () => { S.open = -1; bar(); $('more-' + i)?.focus(); } }, 'Done')].filter(Boolean));
+}
+/** The part of the page box that names the columns and sends to them. */
+function bar() {
+  const c = S.cur, cols = S.cols.slice(0, S.n), keys = connected().length;
+  drawPicks();
+  const ok = cols.every(ready);
+  $('send').textContent = c ? 'Asking…' : !keys ? 'Open Settings' : S.n === 1 ? 'Send' : S.n === 2 ? 'Send to both' : 'Send to all ' + WORD[S.n];
+  $('send').disabled = !!c || (keys > 0 && !ok);
+}
+function drawSettings() { drawKeys(); }
 
 /* ---- Attached files ---- */
 const MB = 1024 * 1024, PDF_MAX = 20;
@@ -223,7 +272,8 @@ let ctl = null, live = [];
 async function sendAll() {
   const page = $('pageT').value.trim(), files = S.files, cols = S.cols.slice(0, S.n);
   if (!(page || files.length) || S.cur || reading) return;
-  if (!cols.every(ready)) return show('settings');
+  if (!connected().length) return show('settings');
+  if (!cols.every(ready)) { S.open = cols.findIndex(x => !ready(x)); bar(); return $('other-' + S.open)?.focus(); }
   hideToast();
   note('');
   const sent = message(page, files);
@@ -317,10 +367,8 @@ function usePage(v, files) {
 function buttons() { $('copy').hidden = !$('pageT').value; $('reset').hidden = !(S.runs.length || S.cur || S.files.length || $('pageT').value.trim()); }
 
 function draw() {
-  const c = S.cur, run = c ? null : S.runs.at(-1), cols = S.cols.slice(0, S.n), ok = cols.every(ready);
-  $('who').replaceChildren(...(ok ? cols.map((x, i) => el('span', { className: 'k' + (i + 1) }, pretty(x.id, x.model) + (x.level ? ', ' + LEVEL[x.level].toLowerCase() : ''))) : ['Add a key in Settings to start.']));
-  $('send').textContent = c ? 'Asking…' : ok ? (S.n === 1 ? 'Send' : S.n === 2 ? 'Send to both' : 'Send to all ' + WORD[S.n]) : 'Open Settings';
-  $('send').disabled = !!c;
+  const c = S.cur, run = c ? null : S.runs.at(-1);
+  bar();
   $('tries').hidden = !!c || S.runs.length > 0;
   $('now').hidden = !c && !run;
   buttons();
@@ -402,7 +450,7 @@ addEventListener('resize', aim);
 $('live').addEventListener('scroll', aim);
 addEventListener('hashchange', () => show(location.hash === '#settings' ? 'settings' : 'page'));
 $('remember').addEventListener('change', e => { S.remember = e.target.checked; keepKeys(); drawKeys(); });
-$('ask').addEventListener('submit', e => { e.preventDefault(); if (S.cols.slice(0, S.n).every(ready)) sendAll(); else show('settings'); });
+$('ask').addEventListener('submit', e => { e.preventDefault(); sendAll(); });
 $('pageT').addEventListener('input', () => { LS.set('page', $('pageT').value); grow($('pageT')); buttons(); });
 $('pageT').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendAll(); } });
 $('reset').addEventListener('click', reset);
