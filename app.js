@@ -156,22 +156,25 @@ function drawColumns() {
 function drawSettings() { drawKeys(); drawColumns(); }
 
 /* ---- Attached files ---- */
-const MAX = 1024 * 1024;
+const MB = 1024 * 1024, PDF_MAX = 20;
 function note(t) { $('fileNote').textContent = t; $('fileNote').hidden = !t; }
 function setFiles(files) {
   S.files = files;
-  SS.set('files', files);
+  // Too big for the browser's storage, so after a reload a PDF has to be attached again.
+  SS.drop('files');
+  SS.set('files', files.map(f => f.pdf ? { name: f.name } : f));
   $('files').hidden = !files.length;
   $('files').replaceChildren(...files.map(f => {
-    const n = (f.text.match(/\S+/g) || []).length;
-    return el('span', {}, el('b', {}, f.name), el('i', {}, n.toLocaleString() + (n === 1 ? ' word' : ' words')),
+    const n = f.pdf ? 0 : (f.text.match(/\S+/g) || []).length;
+    return el('span', {}, el('b', {}, f.name), el('i', {}, f.pdf ? Math.max(.1, f.size / MB).toFixed(1) + ' MB' : n.toLocaleString() + (n === 1 ? ' word' : ' words')),
       el('button', { type: 'button', className: 'lite', 'aria-label': 'Remove ' + f.name, click: () => { note(''); setFiles(S.files.filter(x => x !== f)); $('attach').focus(); } }, '×'));
   }));
   buttons();
 }
 async function readFile(f) {
-  if (!/\.(tex|txt|md)$/i.test(f.name)) throw f.name + ' isn’t a .tex, .txt or .md file.';
-  if (f.size > MAX) throw f.name + ' is over the 1 MB limit.';
+  if (/\.pdf$/i.test(f.name)) return readPdf(f);
+  if (!/\.(tex|txt|md)$/i.test(f.name)) throw f.name + ' isn’t a .pdf, .tex, .txt or .md file.';
+  if (f.size > MB) throw f.name + ' is over the 1 MB limit.';
   let bytes, text;
   try { bytes = await f.arrayBuffer(); } catch { throw f.name + ' couldn’t be read.'; }
   // Older files are often not UTF-8.
@@ -180,25 +183,51 @@ async function readFile(f) {
   if (!text.trim()) throw f.name + ' is empty.';
   return { name: f.name, text };
 }
+async function readPdf(f) {
+  if (f.size > PDF_MAX * MB) throw f.name + ' is over the ' + PDF_MAX + ' MB limit.';
+  let start, url;
+  try {
+    start = await f.slice(0, 1024).text();
+    url = await new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result); r.onerror = no; r.readAsDataURL(f); });
+  } catch { throw f.name + ' couldn’t be read.'; }
+  if (!start.includes('%PDF-')) throw f.name + ' doesn’t look like a PDF.';
+  return { name: f.name, size: f.size, pdf: url.slice(url.indexOf(',') + 1) };
+}
+/** Attach what we still have, and name what has to be attached again. */
+function restoreFiles(files) {
+  const have = files.filter(f => f.text || f.pdf), gone = files.filter(f => !have.includes(f)).map(f => f.name);
+  setFiles(have);
+  note(gone.length ? 'Please attach again: ' + gone.join(', ') + '.' : '');
+}
+let reading = 0;
 async function addFiles(list) {
+  reading++;
+  note('Reading…');
   const got = await Promise.allSettled([...list].map(readFile));
+  reading--;
   const added = got.filter(r => r.value).map(r => r.value);
   // Attaching a file with the same name again replaces the old copy.
-  setFiles([...new Map([...S.files, ...added].map(f => [f.name, f])).values()]);
-  note(got.filter(r => r.reason).map(r => r.reason).join(' '));
+  const problems = got.filter(r => r.reason).map(r => r.reason);
+  let room = PDF_MAX * MB;
+  setFiles([...new Map([...S.files, ...added].map(f => [f.name, f])).values()].filter(f => {
+    if (!f.pdf || (room -= f.size) >= 0) return true;
+    room += f.size;
+    problems.push(f.name + ' wasn’t attached: PDFs can add up to ' + PDF_MAX + ' MB.');
+  }));
+  note(problems.join(' '));
 }
-/** The exact message each model gets: the page, then each file between tags that carry its name. */
-const message = (page, files) => [page, ...files.map(f => '<file name="' + f.name.replace(/"/g, '') + '">\n' + f.text + '\n</file>')].filter(Boolean).join('\n\n');
+/** The text each model gets: the page, then each text file between tags that carry its name. PDFs go alongside it. */
+const message = (page, files) => [page, ...files.filter(f => !f.pdf).map(f => '<file name="' + f.name.replace(/"/g, '') + '">\n' + f.text + '\n</file>')].filter(Boolean).join('\n\n');
 
 /* ---- Sending ---- */
 let ctl = null, live = [];
 async function sendAll() {
   const page = $('pageT').value.trim(), files = S.files, cols = S.cols.slice(0, S.n);
-  if (!(page || files.length) || S.cur) return;
+  if (!(page || files.length) || S.cur || reading) return;
   if (!cols.every(ready)) return show('settings');
   hideToast();
   note('');
-  const sent = message(page, files);
+  const sent = message(page, files), pdfs = files.filter(f => f.pdf);
   const cur = S.cur = { page, files, cols: cols.map(c => ({ id: c.id, model: c.model, label: pretty(c.id, c.model), level: c.level, seed: takesSeed(c.id, info(c)) ? c.seed : '', text: '', err: '' })) };
   draw();
   requestAnimationFrame(() => $('now').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
@@ -206,7 +235,7 @@ async function sendAll() {
   const signal = ctl.signal;
   await Promise.all(cur.cols.map(async (c, i) => {
     try {
-      const r = await ask({ ...c, info: info(c), key: S.keys[c.id], page: sent, signal, onText: t => {
+      const r = await ask({ ...c, info: info(c), key: S.keys[c.id], page: sent, pdfs, signal, onText: t => {
         c.text = plain(t);
         if (S.cur === cur && live[i]) { live[i].textContent = c.text; live[i].classList.remove('wait'); }
       } });
@@ -282,11 +311,7 @@ function aim() {
 function setPage(v) { $('pageT').value = v; LS.set('page', v); grow($('pageT')); buttons(); }
 function usePage(v, files) {
   setPage(v);
-  if (files) {
-    setFiles(files.filter(f => f.text));
-    const gone = files.filter(f => !f.text).map(f => f.name);
-    note(gone.length ? 'Please attach again: ' + gone.join(', ') + '.' : '');
-  }
+  if (files) restoreFiles(files);
   $('pageT').focus();
   scrollTo(0, 0);
 }
@@ -394,6 +419,6 @@ for (const type of ['dragover', 'dragleave', 'drop']) $('ask').addEventListener(
 $('undo').addEventListener('click', undo);
 $('tries').append(...TRY.map(t => el('button', { type: 'button', click: () => usePage(t) }, t)));
 $('pageT').value = LS.get('page') || '';
-setFiles(S.files);
+restoreFiles(S.files);
 show(location.hash === '#settings' ? 'settings' : 'page');
 }

@@ -50,7 +50,7 @@ const PROVIDERS = {
       .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /models\/gem/.test(m.name) && !/image|tts|audio|live|embedding|robotics|computer|research/.test(m.name))
       .map(m => ({ id: m.name.replace('models/', ''), label: m.displayName }))
       .sort((a, b) => b.id.localeCompare(a.id, 'en', { numeric: true })),
-    request: ({ model, level, seed, page, key }) => {
+    request: ({ model, level, seed, page, pdfs, key }) => {
       const cfg = {};
       if (level) {
         // Gemini 2.5 takes a token budget where later models take a named level.
@@ -59,7 +59,7 @@ const PROVIDERS = {
           : { thinkingLevel: level };
       }
       if (seed !== '') cfg.seed = Number(seed);
-      const body = { contents: [{ role: 'user', parts: [{ text: page }] }] };
+      const body = { contents: [{ role: 'user', parts: [...pdfs.flatMap(f => [{ text: 'File: ' + f.name }, { inlineData: { mimeType: 'application/pdf', data: f.pdf } }]), ...(page ? [{ text: page }] : [])] }] };
       if (Object.keys(cfg).length) body.generationConfig = cfg;
       return {
         url: 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse',
@@ -81,6 +81,7 @@ const PROVIDERS = {
 
   grok: {
     name: 'Grok',
+    noPdf: true, // It only takes PDFs uploaded to its file store first.
     keyUrl: 'https://console.x.ai',
     seeds: true,
     models: ['grok-4.7', 'grok-4.6', 'grok-4.5', 'grok-4.3'],
@@ -115,7 +116,7 @@ const PROVIDERS = {
         ? [...LMH, 'xhigh', 'max'].filter(l => m.capabilities.effort[l]?.supported && m.capabilities.thinking?.types?.adaptive?.supported !== false)
         : undefined,
     })),
-    request: ({ model, level, page, key, info }) => ({
+    request: ({ model, level, page, pdfs, key, info }) => ({
       url: 'https://api.anthropic.com/v1/messages',
       headers: claudeHeaders(key),
       body: {
@@ -124,7 +125,7 @@ const PROVIDERS = {
         max_tokens: Math.min(info?.max || 64000, /xhigh|max/.test(level) ? 64000 : 32000),
         stream: true,
         ...(level && { thinking: { type: 'adaptive' }, output_config: { effort: level } }),
-        messages: [{ role: 'user', content: page }],
+        messages: [{ role: 'user', content: pdfs.length ? [...pdfs.map(f => ({ type: 'document', title: f.name, source: { type: 'base64', media_type: 'application/pdf', data: f.pdf } })), ...(page ? [{ type: 'text', text: page }] : [])] : page }],
       },
     }),
     read: e => {
@@ -162,6 +163,8 @@ const PROVIDERS = {
     request: a => {
       const r = chatCompletions('https://openrouter.ai/api/v1/chat/completions')({ ...a, level: '' });
       if (a.level) r.body.reasoning = { effort: a.level };
+      // Most open models can't read a PDF, so OpenRouter turns it into text. This converter is the free one.
+      if (a.pdfs.length) r.body.plugins = [{ id: 'file-parser', pdf: { engine: 'cloudflare-ai' } }];
       // require_parameters: a host that can't use the seed would otherwise quietly ignore it.
       if (a.seed !== '') r.body.provider = { require_parameters: true, ...(a.hosts?.length && { order: a.hosts }) };
       return r;
@@ -194,7 +197,7 @@ function claudeHeaders(key) {
 }
 
 function chatCompletions(url) {
-  return ({ model, level, seed, page, key }) => ({
+  return ({ model, level, seed, page, pdfs, key }) => ({
     url,
     headers: { Authorization: 'Bearer ' + key },
     body: {
@@ -202,7 +205,7 @@ function chatCompletions(url) {
       stream: true,
       ...(level && { reasoning_effort: level }),
       ...(seed !== '' && { seed: Number(seed) }),
-      messages: [{ role: 'user', content: page }],
+      messages: [{ role: 'user', content: pdfs.length ? [...pdfs.map(f => ({ type: 'file', file: { filename: f.name, file_data: 'data:application/pdf;base64,' + f.pdf } })), ...(page ? [{ type: 'text', text: page }] : [])] : page }],
     },
   });
 }
@@ -262,11 +265,12 @@ function sameHosts(p, model, level) {
  * Send the page to one model and stream the answer.
  * The page is the whole message: nothing is added before or after it.
  */
-async function ask({ id, model, level, seed, info, key, page, signal, onText }) {
+async function ask({ id, model, level, seed, info, key, page, pdfs = [], signal, onText }) {
   const p = PROVIDERS[id];
+  if (pdfs.length && p.noPdf) throw new Error(p.name + ' can’t take PDFs from this page. Attach a .tex, .txt or .md version instead.');
   if (!takesSeed(id, info)) seed = '';
   const hosts = seed !== '' && p.hosts ? await sameHosts(p, model, level) : [];
-  const { url, headers, body } = p.request({ model, level, seed, hosts, info, key, page });
+  const { url, headers, body } = p.request({ model, level, seed, hosts, info, key, page, pdfs });
   let res;
   try {
     res = await fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
