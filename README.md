@@ -5,17 +5,17 @@ Send one prompt to up to six AI models at once and compare their answers side by
 **[Open the app](https://sajad2025.github.io/one-page-many-minds/)**
 
 - **Compare models:** OpenAI, Google Gemini, Grok, Claude, and open models through OpenRouter.
-- **Measure consistency:** run the same model in several columns to see how much its answers vary.
+- **Measure consistency:** run the same model as several agents to see how much its answers vary.
 - **Ask about files:** attach `.pdf`, `.tex`, `.txt` and `.md` files, and every model gets the same text with your prompt. PDFs are converted to text in your browser, without their images.
-- **Control each column:** choose the model, the thinking level and, where supported, a fixed seed.
+- **Control each agent:** choose the model, the thinking level and, where supported, a fixed seed.
 
 ## Getting started
 
 1. Open the app and go to **Settings**.
 2. Add an API key from at least one provider: [OpenAI](https://platform.openai.com/api-keys), [Google Gemini](https://aistudio.google.com/apikey), [Grok](https://console.x.ai), [Claude](https://platform.claude.com/settings/keys) or [OpenRouter](https://openrouter.ai/settings/keys).
-3. Back on the page, choose a company and model for each column, write your prompt and press **Send**.
+3. Back on the page, choose a company and model for each agent, write your prompt and press **Send**.
 
-Each send makes one API call per column, billed to your own account. Chat subscriptions such as ChatGPT Plus usually don't include API access.
+Each send makes one API call per agent, billed to your own account. Chat subscriptions such as ChatGPT Plus usually don't include API access.
 
 ## Privacy
 

@@ -148,7 +148,7 @@ function drawColumns() {
     const seed = el('input', { id: 'seed-' + i, type: 'number', min: 0, max: 2147483647, step: 1, inputMode: 'numeric', value: canSeed ? c.seed : '', placeholder: canSeed ? 'Random' : 'Not offered', oninput: e => { const v = e.target.value; c.seed = /^\d{1,10}$/.test(v) ? String(Math.min(+v, 2147483647)) : ''; keepCols(); } });
     seed.disabled = !canSeed;
     const wrapL = (text, cls, x) => el('label', { className: cls }, el('span', { className: 't' }, text), x);
-    return el('div', { className: 'agent k' + (i + 1), role: 'group', 'aria-label': 'Column ' + (i + 1) }, el('b', { 'aria-hidden': 'true' }, String(i + 1)),
+    return el('div', { className: 'agent k' + (i + 1), role: 'group', 'aria-label': 'Agent ' + (i + 1) }, el('b', { 'aria-hidden': 'true' }, String(i + 1)),
       wrapL('Company', 'f', firm), wrapL('Model', 'm', pick), wrapL('Thinking', '', think), wrapL('Seed', '', seed),
       c.id && (c.other || !listed) && wrapL('Model name, exactly as ' + PROVIDERS[c.id].name + ' writes it', 'other',
         el('input', { id: 'other-' + i, value: c.model, autocomplete: 'off', spellcheck: false, autocapitalize: 'off', onchange: e => change({ model: e.target.value.trim(), other: true }) })));
@@ -321,7 +321,7 @@ function buttons() { $('copy').hidden = !$('pageT').value; $('reset').hidden = !
 /** The names under the page box and the send button, which follow the columns. */
 function bar() {
   const c = S.cur, cols = S.cols.slice(0, S.n), ok = cols.every(ready), keys = connected().length;
-  $('who').replaceChildren(...(ok ? cols.map((x, i) => el('span', { className: 'k' + (i + 1) }, pretty(x.id, x.model) + (x.level ? ', ' + LEVEL[x.level].toLowerCase() : ''))) : keys ? ['Type the model name in the column that needs one.'] : ['Add a key in Settings to start.']));
+  $('who').replaceChildren(...(ok ? cols.map((x, i) => el('span', { className: 'k' + (i + 1) }, pretty(x.id, x.model) + (x.level ? ', ' + LEVEL[x.level].toLowerCase() : ''))) : keys ? ['Type the model name for the agent that needs one.'] : ['Add a key in Settings to start.']));
   $('send').textContent = c ? 'Asking…' : !keys ? 'Open Settings' : S.n === 1 ? 'Send' : S.n === 2 ? 'Send to both' : 'Send to all ' + WORD[S.n];
   $('send').disabled = !!c || (keys > 0 && !ok);
 }
