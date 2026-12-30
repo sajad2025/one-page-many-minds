@@ -140,10 +140,16 @@ footer{max-width:760px;margin:30px auto 0}
   .cols.wide .col:not(.on){padding:2px 0}
   .cols.wide .col:not(.on) :is(.a,.sub,.lite,svg){display:none}
   .cols.wide .col:not(.on) .h{writing-mode:vertical-rl;height:150px;padding:8px 0;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
-  .names{display:none}
-  .agent{grid-template-columns:38px minmax(0,1fr) minmax(0,1fr);margin-top:14px}
-  .agent>b{grid-row:span 3;align-self:start;margin-top:20px}
-  .agent :is(.f,.m){grid-column:2/-1}
-  .agent .t{position:static;width:auto;height:auto;clip-path:none;display:block;line-height:18px;margin-bottom:2px}
+  /* One row per agent, as on a computer: narrower gaps, the Model box gets the most room, long names end in "…". */
+  .agent,.names{grid-template-columns:20px minmax(0,1fr) minmax(0,1.4fr) minmax(0,.8fr) minmax(0,.68fr);gap:4px}
+  .names{font-size:12px}
+  .names span{padding-left:7px}
+  .agent{margin-top:6px}
+  .agent>b{height:36px;border-radius:8px;font-size:14px}
+  .agent :is(select,input){min-height:36px;border-radius:8px;padding:6px}
+  .agent select{-webkit-appearance:none;appearance:none;padding-right:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a877f' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 6px center/9px 6px}
+  .agent input{padding:6px 5px;text-overflow:ellipsis}
+  .agent input::placeholder{font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
