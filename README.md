@@ -13,7 +13,7 @@ Send one prompt to up to six AI models at once and compare their answers side by
 
 1. Open the app and go to **Settings**.
 2. Add an API key from at least one provider: [OpenAI](https://platform.openai.com/api-keys), [Google Gemini](https://aistudio.google.com/apikey), [Grok](https://console.x.ai), [Claude](https://platform.claude.com/settings/keys) or [OpenRouter](https://openrouter.ai/settings/keys).
-3. Back on the page, pick a model for each column under the prompt box (**+ Add** for more), write your prompt and press **Send**.
+3. Back on the page, choose a company and model for each column, write your prompt and press **Send**.
 
 Each send makes one API call per column, billed to your own account. Chat subscriptions such as ChatGPT Plus usually don't include API access.
 

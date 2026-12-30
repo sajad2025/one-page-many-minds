@@ -32,9 +32,15 @@
       <input type="file" id="pick" accept=".pdf,.tex,.txt,.md" multiple hidden>
       <div id="files" hidden></div>
       <p id="fileNote" class="mini" role="status" hidden></p>
-      <div class="bar"><div id="picks"></div><button id="send" class="go">Send</button></div>
-      <div id="opts" hidden></div>
+      <div class="bar"><div id="who"></div><button id="send" class="go">Send</button></div>
     </form>
+    <section id="columns">
+      <h2>Columns</h2>
+      <div class="row"><div id="count" role="group" aria-label="How many columns"></div></div>
+      <div class="row" id="presets"></div>
+      <div id="cols"></div>
+      <p class="mini">“Auto” leaves the thinking level to the company. A fixed seed asks for the same roll of the dice each time. Companies treat it as best effort, not a promise, and Claude and some open models don’t offer one.</p>
+    </section>
     <div id="tries"></div>
   </div>
   <section id="now" aria-live="polite" hidden>
@@ -53,7 +59,7 @@
     <h1>Settings</h1>
     <section>
       <h2>Your keys</h2>
-      <p class="lede">Add a key from any of these five. One is enough to start, and you choose models on the Page. Calls are billed to your own account, so use a key with a low spending limit.</p>
+      <p class="lede">Add a key from any of these five. One is enough to start, and you set up the columns on the Page. Calls are billed to your own account, so use a key with a low spending limit.</p>
       <div id="keys"></div>
       <label class="check"><input type="checkbox" id="remember"> Remember keys on this device</label>
       <p class="mini" id="rememberNote"></p>
