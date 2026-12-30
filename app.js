@@ -121,6 +121,9 @@ function disconnect(id) {
   drawSettings();
 }
 
+// After a redraw, put the cursor back where it was, for keyboard users. Not on touch screens:
+// there, focusing a drop-down opens it again, so it would pop up a second time.
+const refocus = id => { if (!matchMedia('(pointer: coarse)').matches) $(id)?.focus(); };
 function drawColumns() {
   const on = connected();
   // A column whose company has no key yet gets the first company that has one.
@@ -138,13 +141,13 @@ function drawColumns() {
   $('cols').replaceChildren(el('div', { className: 'names', 'aria-hidden': 'true' }, el('span'), ...['Company', 'Model', 'Thinking', 'Seed'].map(t => el('span', {}, t))), ...S.cols.slice(0, S.n).map((c, i) => {
     const change = patch => { Object.assign(c, patch); if (!levels(c).includes(c.level)) c.level = ''; keepCols(); drawColumns(); };
     const listed = models(c.id).some(m => m.id === c.model);
-    const firm = el('select', { id: 'firm-' + i, onchange: e => { give(c, e.target.value); c.other = false; keepCols(); drawColumns(); $('firm-' + i)?.focus(); } },
+    const firm = el('select', { id: 'firm-' + i, onchange: e => { give(c, e.target.value); c.other = false; keepCols(); drawColumns(); refocus('firm-' + i); } },
       ...on.map(id => el('option', { value: id, selected: c.id === id }, PROVIDERS[id].name)));
-    const pick = el('select', { id: 'model-' + i, onchange: e => { const m = e.target.value; m === '' ? change({ model: '', other: true }) : change({ model: m, other: false }); $(m === '' ? 'other-' + i : 'model-' + i)?.focus(); } },
+    const pick = el('select', { id: 'model-' + i, onchange: e => { const m = e.target.value; m === '' ? change({ model: '', other: true }) : change({ model: m, other: false }); m === '' ? $('other-' + i)?.focus() : refocus('model-' + i); } },
       ...models(c.id).map(m => el('option', { value: m.id, selected: c.model === m.id && !c.other }, m.label || pretty(c.id, m.id))),
       el('option', { value: '', selected: c.other || !listed }, 'Another ' + PROVIDERS[c.id].name + ' model…'));
     const lv = levels(c);
-    const think = el('select', { id: 'level-' + i, onchange: e => { change({ level: e.target.value }); $('level-' + i).focus(); } },
+    const think = el('select', { id: 'level-' + i, onchange: e => { change({ level: e.target.value }); refocus('level-' + i); } },
       ...['', ...lv].map(l => el('option', { value: l, selected: l === c.level }, LEVEL[l] || l)));
     think.disabled = !lv.length;
     const canSeed = c.id && takesSeed(c.id, info(c));
