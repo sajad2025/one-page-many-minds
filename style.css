@@ -63,8 +63,6 @@ select,input:not([type=checkbox]){border:1px solid var(--line);border-radius:12p
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
 #who{flex:1 1 260px;display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 6px;font-size:14px;color:var(--mute)}
 #who span::before,.dot::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
-#tries{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
-#tries button{font-size:15px;border-radius:22px;background:none}
 
 /* Answers */
 .k1{--c:var(--c1)}.k2{--c:var(--c2)}.k3{--c:var(--c3)}.k4{--c:var(--c4)}.k5{--c:var(--c5)}.k6{--c:var(--c6)}
@@ -124,7 +122,6 @@ footer{margin-top:30px}
 .agent .other{grid-column:2/-1}
 .agent .other .t{position:static;width:auto;height:auto;clip-path:none;display:block;margin-bottom:2px}
 .agent :is(select,input){min-height:38px;padding:6px 10px;font-size:15px;border-radius:10px}
-#cols+p{margin-top:8px;max-width:72ch;font-size:13px}
 
 @media(max-width:699px){
   #top b{display:none}#top nav{margin-right:auto}

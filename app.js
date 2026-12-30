@@ -5,7 +5,6 @@ const $ = id => document.getElementById(id);
 const IDS = Object.keys(PROVIDERS);
 const WORD = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 const LEVEL = { '': 'Auto', none: 'Off', minimal: 'Very low', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high', max: 'Max' };
-const TRY = ['Pick a number from 1 to 100. Reply with only the number.', 'Write the first sentence of a story about a lighthouse.', 'What is 17 × 23?', 'Is a hot dog a sandwich? Answer in one short paragraph.'];
 
 /* ---- Small helpers ---- */
 const box = where => ({
@@ -335,7 +334,6 @@ function bar() {
 function draw() {
   const c = S.cur, run = c ? null : S.runs.at(-1);
   bar();
-  $('tries').hidden = !!c || S.runs.length > 0;
   $('now').hidden = !c && !run;
   buttons();
 
@@ -430,7 +428,6 @@ for (const type of ['dragover', 'dragleave', 'drop']) $('ask').addEventListener(
   if (type === 'drop') addFiles(e.dataTransfer.files);
 });
 $('undo').addEventListener('click', undo);
-$('tries').append(...TRY.map(t => el('button', { type: 'button', click: () => usePage(t) }, t)));
 $('pageT').value = LS.get('page') || '';
 restoreFiles(S.files);
 show(location.hash === '#settings' ? 'settings' : 'page');
