@@ -342,7 +342,13 @@ function draw() {
     $('say').replaceChildren(el('button', { type: 'button', click: stop }, 'Stop'));
   } else if (run) {
     columns(run.cols).mount($('live'));
-    $('say').replaceChildren();
+    // The same as pressing each answer's "Add to page" in turn, left to right. Answers already added are skipped.
+    const all = el('button', { type: 'button', click() {
+      $('live').querySelectorAll('.col button.lite:not(:disabled)').forEach(x => x.click());
+      all.textContent = 'Added';
+      all.disabled = true;
+    } }, 'Add all to page');
+    $('say').replaceChildren(...(run.cols.filter(x => x.text).length > 1 ? [all] : []));
   }
   aim();
 
